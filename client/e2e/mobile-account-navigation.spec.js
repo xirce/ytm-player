@@ -1,6 +1,13 @@
 const { test, expect, mobile } = require('./app-fixture');
 
 const user = { name: 'Тестовый аккаунт', email: 'account-nav@example.test' };
+const history = Array.from({ length: 20 }, (_, index) => ({
+    id: `history-track-${index + 1}`,
+    title: `Трек истории ${index + 1}`,
+    artist: { id: null, name: 'Тестовый исполнитель' },
+    imageUrl: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1 1%22%3E%3Cpath fill=%22%23394f62%22 d=%22M0 0h1v1H0z%22/%3E%3C/svg%3E',
+    duration: 45
+}));
 const navigation = page => page.getByRole('navigation', { name: 'Основная навигация' });
 const navigationBar = page => page.locator('[data-player-navigation]');
 const header = page => page.getByRole('banner', { name: 'Шапка приложения' });
@@ -32,7 +39,7 @@ async function mockAccountApi(page, signedIn) {
             case '/api/home':
                 return route.fulfill({ json: { sections: [], continuation: null } });
             case '/api/history':
-                return route.fulfill({ json: [] });
+                return route.fulfill({ json: history });
             default:
                 return route.fulfill({ status: 404, json: {} });
         }
@@ -74,6 +81,15 @@ test('the mobile header opens the account after connecting YouTube Music', async
     await expect(accountLink(page)).toBeVisible();
     await navigation(page).getByRole('link', { name: 'Библиотека' }).click();
     await expect(page).toHaveURL(/\/history$/);
+    await expect(page.getByText(history[0].title, { exact: true })).toBeVisible();
+    await expect(header(page).locator('..')).toHaveCSS('scrollbar-width', 'none');
+    await expect(header(page)).toBeInViewport({ ratio: 1 });
+    await page.mouse.move(mobile.width / 2, mobile.height / 2);
+    await page.mouse.wheel(0, 320);
+    await expect(header(page)).not.toBeInViewport();
+    await expect(navigation(page)).toBeInViewport();
+    await page.mouse.wheel(0, -400);
+    await expect(header(page)).toBeInViewport({ ratio: 1 });
     await accountLink(page).click({ timeout: 5000 });
     await expect(page).toHaveURL(/\/account$/);
     await expect(form.getByRole('heading', { name: user.name })).toBeVisible();

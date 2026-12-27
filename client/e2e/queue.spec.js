@@ -79,6 +79,7 @@ test('mobile queue aligns the current track and keeps drag and playback actions'
     const toggle = region.getByRole('button', { name: 'Открыть очередь' });
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(list).toHaveCSS('scrollbar-width', 'none');
     await expect.poll(() => currentRow(list).evaluate(row => {
         const container = row.closest('[data-player-queue-list]');
         return Math.abs(row.getBoundingClientRect().top - container.getBoundingClientRect().top);

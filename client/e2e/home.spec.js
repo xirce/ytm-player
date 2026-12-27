@@ -121,6 +121,7 @@ test('mobile shows the carousel, expands the section and retains loaded cards wh
     await open.click();
     await expect(page).toHaveURL(/\?section=listen-again$/);
     await expect(headings(page)).toHaveText([listenAgain.title]);
+    await expect(page.getByRole('button', { name: 'Назад к разделам' })).toBeInViewport();
     await scrollFeed(page, true);
     await expect(page.getByRole('img', { name: moreTrack.data.title })).toBeAttached();
     await expect(page.getByRole('img', { name: 'Берег', exact: true })).toHaveCount(1);
