@@ -99,7 +99,7 @@ export const TimeProgressBar: React.FC<ITimeProgressBarProps> = React.memo(({
         const cached = loadPlayerProgress();
         const cachedForTrack = cached?.trackId === trackId ? cached : undefined;
         setCurrentTimeRef(canReadImmediately
-            ? player.time() || cachedForTrack?.position || 0
+            ? player.time() ?? cachedForTrack?.position ?? 0
             : cachedForTrack?.position || 0);
         setDuration(canReadImmediately
             ? player.duration() || cachedForTrack?.duration || fallbackDuration || 0

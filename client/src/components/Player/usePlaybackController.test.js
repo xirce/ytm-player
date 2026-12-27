@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
-import { TrackControl } from './TrackControl';
+import { usePlaybackController } from './usePlaybackController';
 import { useAppSelector } from '../../store';
 import { useStartPlaybackTrackingMutation, useUpdatePlaybackTrackingMutation } from '../../apiClient';
 
@@ -12,7 +12,10 @@ jest.mock('../../apiClient', () => ({
     useStartPlaybackTrackingMutation: jest.fn(),
     useUpdatePlaybackTrackingMutation: jest.fn()
 }));
-jest.mock('./TimeProgressBar', () => ({ TimeProgressBar: () => null }));
+const PlaybackHarness = props => {
+    usePlaybackController(props);
+    return null;
+};
 
 const makePlayer = () => {
     const media = document.createElement('video');
@@ -32,11 +35,12 @@ test('records each playback once without sending watch time when the start retur
     useUpdatePlaybackTrackingMutation.mockReturnValue([update]);
 
     const renderTrack = trackIndex => {
-        useAppSelector.mockImplementation(selector => selector({ player: { tracks, trackIndex, isPlaying: false } }));
+        useAppSelector.mockImplementation(selector => selector({
+            player: { tracks, trackIndex, isPlaying: false, displayTrackIndex: null }
+        }));
         act(() => {
-            ReactDOM.render(<TrackControl
-                player={player} standbyPlayer={standbyPlayer} progressPlayer={player}
-                canReadProgressImmediately={trackIndex === 1}
+            ReactDOM.render(<PlaybackHarness
+                player={player} standbyPlayer={standbyPlayer}
             />, container);
         });
     };

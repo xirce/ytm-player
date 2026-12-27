@@ -1,16 +1,11 @@
-import React, { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import Stack from "@mui/material/Stack";
-import Grid from "@mui/material/Grid";
+import { useEffect, useRef } from 'react';
 import { skipToken } from "@reduxjs/toolkit/query";
 import { batch } from "react-redux";
 import { PauseRounded, PlayArrowRounded, RepeatOneRounded, RepeatRounded, ShuffleRounded, SkipNextRounded, SkipPreviousRounded } from "@mui/icons-material";
 import type { MediaPlayerClass } from './ShakaPlayerAdapter';
-import { TimeProgressBar } from './TimeProgressBar';
 import { useAppAction, useAppSelector } from "../../store";
 import { getAutoplay, getCurrentTrack, getDisplayedTrack, getIsPlaying, getTracks, getRepeat, getTrackIndex } from '../../store/player';
 import { useDependentRef } from "../../hooks/useDependentRef";
-import styles from "./PlayerControls.module.css";
 import {
     useGetTrackPlaybackQuery, useLazyGetRadioQuery,
     useStartPlaybackTrackingMutation, useUpdatePlaybackTrackingMutation
@@ -94,32 +89,21 @@ const isIOSDevice = () => {
 
 const supportsDualPlayerCrossfade = () => !isIOSDevice();
 
-export interface TrackControlProps {
+interface PlaybackControllerOptions {
     player: MediaPlayerClass;
     standbyPlayer: MediaPlayerClass;
     swapPlayers: () => void;
-    progressPlayer: MediaPlayerClass;
-    canReadProgressImmediately: boolean;
-    miniControlsContainer?: HTMLDivElement | null;
     onPlayRequested?: () => void;
-    onTrackNavigationChange?: (navigation: TrackNavigation | null) => void;
 }
 
-export interface TrackNavigation {
-    next: () => void;
-    previous: () => void;
-}
-
-export const TrackControl: React.FC<TrackControlProps> = React.memo(({
+export const usePlaybackController = ({
     player,
     standbyPlayer,
     swapPlayers,
-    progressPlayer,
-    canReadProgressImmediately,
-    miniControlsContainer,
-    onPlayRequested,
-    onTrackNavigationChange
-}) => {
+    onPlayRequested
+}: PlaybackControllerOptions) => {
+    const isCrossfading = useAppSelector(state => state.player.displayTrackIndex !== null);
+    const progressPlayer = isCrossfading ? standbyPlayer : player;
     const {
         setIsPlaying, skipNext, skipPrev, setRepeat, shuffle, setDisplayTrackIndex,
         appendTracks, setAutoplaySource, updateTrackDuration
@@ -701,12 +685,6 @@ export const TrackControl: React.FC<TrackControlProps> = React.memo(({
         if (!isPlaying) setIsPlaying(true);
     };
 
-    useEffect(() => {
-        if (!onTrackNavigationChange) return;
-        onTrackNavigationChange({ next: handleSkipNext, previous: handlePreviousTrack });
-        return () => onTrackNavigationChange(null);
-    });
-
     const handleToggleRepeat = () => {
         cancelCrossfade();
         setRepeat(!repeat);
@@ -845,46 +823,25 @@ export const TrackControl: React.FC<TrackControlProps> = React.memo(({
         };
     }, [progressPlayer]);
 
-    return (
-        <Stack className={styles.trackControlStack}>
-            {miniControlsContainer && createPortal(<>
-                <button className={styles.iconBtn} onClick={handlePlaying} aria-label={isPlaying ? 'Пауза' : 'Воспроизвести'}>
-                    {isPlaying ? <PauseRounded fontSize='large' /> : <PlayArrowRounded fontSize='large' />}
-                </button>
-                <button className={styles.iconBtn} onClick={handleSkipNext} aria-label='Следующий трек'>
-                    <SkipNextRounded fontSize='large' />
-                </button>
-                <TimeProgressBar
-                    player={progressPlayer}
-                    canReadImmediately={canReadProgressImmediately}
-                    trackId={displayedTrack?.id}
-                    fallbackDuration={displayedTrack?.duration}
-                    compact
-                />
-            </>, miniControlsContainer)}
-            <Grid className={styles.transportControls} data-player-transport container justifyContent="center" alignItems="center" gap={2} marginBottom={1}>
-                <button className={`${styles.iconBtn} ${styles.mobileSecondaryControl}`} onClick={handleShuffle}>
-                    <ShuffleRounded />
-                </button>
-                <button className={styles.iconBtn} onClick={handleSkipPrev}>
-                    <SkipPreviousRounded fontSize="large" />
-                </button>
-                <button className={styles.iconBtn} onClick={handlePlaying} aria-label={isPlaying ? 'Пауза' : 'Воспроизвести'}>
-                    {isPlaying ? <PauseRounded fontSize="large" /> : <PlayArrowRounded fontSize="large" />}
-                </button>
-                <button className={styles.iconBtn} onClick={handleSkipNext} aria-label='Следующий трек'>
-                    <SkipNextRounded fontSize="large" />
-                </button>
-                <button className={`${styles.iconBtn} ${styles.mobileSecondaryControl}`} onClick={handleToggleRepeat}>
-                    {repeat ? <RepeatOneRounded /> : <RepeatRounded />}
-                </button>
-            </Grid>
-            <TimeProgressBar
-                player={progressPlayer}
-                canReadImmediately={canReadProgressImmediately}
-                trackId={displayedTrack?.id}
-                fallbackDuration={displayedTrack?.duration}
-            />
-        </Stack>
-    );
-});
+    const canReadProgress = () => isCrossfading
+        || (initializedPlayersRef.current.has(progressPlayer)
+            && playerTrackIdsRef.current.get(progressPlayer) === displayedTrack?.id);
+
+    return {
+        currentTrack,
+        displayedTrack,
+        isPlaying,
+        isCrossfading,
+        repeat,
+        progressPlayer,
+        canReadProgress,
+        togglePlaying: handlePlaying,
+        next: handleSkipNext,
+        previous: handleSkipPrev,
+        previousTrack: handlePreviousTrack,
+        shuffle: handleShuffle,
+        toggleRepeat: handleToggleRepeat
+    };
+};
+
+export type PlaybackController = ReturnType<typeof usePlaybackController>;
