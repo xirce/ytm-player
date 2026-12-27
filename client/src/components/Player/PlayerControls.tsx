@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import { useIsMobileLayout } from '../../hooks/useIsMobileLayout';
 import { AsyncView } from '../AsyncView/AsyncView';
 import { MediaPlayer, type MediaPlayerClass } from './ShakaPlayerAdapter';
-import { PlaybackTimingPanel } from './PlaybackTimingPanel';
 import { usePlaybackController, type PlaybackController } from './usePlaybackController';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { getIsPlaying, playerSlice } from '../../store/player';
@@ -148,7 +147,6 @@ export const PlayerControls: React.FC = React.memo(() => {
 
     return (
         <>
-            <PlaybackTimingPanel />
             <audio
                 ref={keepaliveAudioRef}
                 preload='auto'
