@@ -1,0 +1,25 @@
+.searchBox {
+    margin-bottom: 14px;
+}
+
+.filters {
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.filters::-webkit-scrollbar {
+    display: none;
+}
+
+.filters > a {
+    flex: 0 0 auto;
+}
+
+.groupedResults {
+    margin: 0;
+}

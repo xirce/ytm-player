@@ -1,0 +1,14 @@
+.filters {
+    gap: 1em;
+    justify-content: center;
+}
+
+.groupedResults {
+    margin: 0 150px;
+}
+
+@media (max-width: 1100px) {
+    .groupedResults {
+        margin: 0 48px;
+    }
+}

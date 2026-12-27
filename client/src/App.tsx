@@ -8,12 +8,12 @@ import { AlbumPage } from './pages/Album/AlbumPage';
 import { ArtistPage } from './pages/Artist/ArtistPage';
 import { ArtistTracksPage } from './pages/Artist/ArtistTracksPage';
 import { QueuePage } from "./pages/Queue/QueuePage";
-import { FilteredSearchPage } from './pages/SearchRes/FilteredSearchPage';
+import { FilteredSearchPage } from './pages/Search/FilteredSearchPage';
 import { HomePage } from './pages/Home/HomePage';
 import { HistoryPage } from './pages/History/HistoryPage';
 import { AccountPage } from './pages/Account/AccountPage';
 import { Layout } from "./layouts/Default/Layout";
-import { FiltersLayout } from "./layouts/Filters/FiltersLayout";
+import { SearchLayout } from './pages/Search/SearchLayout';
 import { BackNavigationLayout } from './layouts/BackNavigation/BackNavigationLayout';
 import { store } from "./store";
 import './App.css';
@@ -28,7 +28,7 @@ export const App: React.FC = () => {
                         <Route index element={<HomePage />} />
                         <Route path="history" element={<HistoryPage />} />
                         <Route path="account" element={<AccountPage />} />
-                        <Route path="search" element={<FiltersLayout />}>
+                        <Route path="search" element={<SearchLayout />}>
                             <Route index element={<SearchPage />} />
                             <Route path=":type" element={<FilteredSearchPage />} />
                         </Route>
