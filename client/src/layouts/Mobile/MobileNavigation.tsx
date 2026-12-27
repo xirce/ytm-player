@@ -16,7 +16,7 @@ export const MobileNavigation: React.FC = () => (
                 <SearchRounded />
                 <span>Поиск</span>
             </NavLink>
-            <NavLink to='/history' className={({ isActive }) => isActive ? styles.activeNavItem : styles.navItem}>
+            <NavLink to='/library' className={({ isActive }) => isActive ? styles.activeNavItem : styles.navItem}>
                 <LibraryMusicRounded />
                 <span>Библиотека</span>
             </NavLink>

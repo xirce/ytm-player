@@ -17,16 +17,16 @@
 }
 
 .library {
-    padding: 0;
-    border: 0;
     color: var(--text-light-color);
-    background: transparent;
-    font: inherit;
-    cursor: pointer;
 }
 
 .library:hover {
     color: var(--text-main-color);
+}
+
+.library[aria-current='page'] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
 }
 
 .auth {

@@ -11,6 +11,7 @@ import { AsyncView } from './components/AsyncView/AsyncView';
 import { FilteredSearchPage } from './pages/Search/FilteredSearchPage';
 import { HomePage } from './pages/Home/HomePage';
 import { HistoryPage } from './pages/History/HistoryPage';
+import { LibraryPage } from './pages/Library/LibraryPage';
 import { AccountPage } from './pages/Account/AccountPage';
 import { Layout } from "./layouts/Default/Layout";
 import { SearchLayout } from './pages/Search/SearchLayout';
@@ -29,6 +30,7 @@ export const App: React.FC = () => {
                 <Routes>
                     <Route path="/" element={<Layout />}>
                         <Route index element={<HomePage />} />
+                        <Route path="library" element={<LibraryPage />} />
                         <Route path="history" element={<HistoryPage />} />
                         <Route path="account" element={<AccountPage />} />
                         <Route path="search" element={<SearchLayout />}>

@@ -80,6 +80,7 @@ test('the mobile header opens the account after connecting YouTube Music', async
     await navigation(page).getByRole('link', { name: 'Поиск' }).click();
     await expect(accountLink(page)).toBeVisible();
     await navigation(page).getByRole('link', { name: 'Библиотека' }).click();
+    await page.getByRole('link', { name: 'История прослушиваний' }).click();
     await expect(page).toHaveURL(/\/history$/);
     await expect(page.getByText(history[0].title, { exact: true })).toBeVisible();
     await expect(header(page).locator('..')).toHaveCSS('scrollbar-width', 'none');

@@ -1,0 +1,32 @@
+.page {
+    max-width: 640px;
+}
+
+.items {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: var(--bg-dark-color);
+    color: var(--text-light-color);
+}
+
+.item:hover,
+.item:focus-visible {
+    background: var(--bg-main-color);
+}
+
+.chevron {
+    margin-inline-start: auto;
+    color: var(--text-main-color);
+}

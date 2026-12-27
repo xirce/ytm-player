@@ -19,7 +19,7 @@ export const Layout: React.FC = () => {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const { pathname, search } = useLocation();
     const rootPath = pathname.toLowerCase().split('/')[1];
-    const showMobileHeader = isMobile && ['', 'search', 'history', 'account', 'queue'].includes(rootPath);
+    const showMobileHeader = isMobile && ['', 'search', 'library', 'history', 'account', 'queue'].includes(rootPath);
 
     useLayoutEffect(() => {
         const container = scrollContainerRef.current;

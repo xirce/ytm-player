@@ -23,6 +23,8 @@ const tracks = Array.from({ length: album.trackCount }, (_, index) => ({
     duration: 180
 }));
 const account = { name: 'Тестовый аккаунт', email: 'layout@example.test' };
+const likedMusic = { id: 'LM', name: 'Понравившаяся музыка', imageUrl: album.imageUrl, trackCount: tracks.length };
+const libraryItems = ['История прослушиваний', likedMusic.name];
 const home = {
     sections: [{ title: 'Альбомы недели', items: [{ type: 'album', data: album }] }],
     continuation: null
@@ -43,6 +45,8 @@ test.beforeEach(async ({ page }) => {
                 return route.fulfill({ json: home });
             case '/api/history':
                 return route.fulfill({ json: tracks });
+            case '/api/playlists/LM':
+                return route.fulfill({ json: { info: likedMusic, tracks, continuation: null } });
             case '/api/youtube-music':
                 return route.fulfill({ json: { status: 'connected' } });
             case '/api/search/suggestions':
@@ -66,7 +70,7 @@ const submitSearch = async (page, query) => {
     await search.press('Enter');
 };
 
-test('desktop header, library menu, search and account', async ({ page }) => {
+test('desktop header, library page, search and account', async ({ page }) => {
     await page.setViewportSize(desktop);
     await page.goto('/');
     await expect(page.getByRole('link', { name: account.name })).toBeVisible();
@@ -77,13 +81,21 @@ test('desktop header, library menu, search and account', async ({ page }) => {
     await expect(page).toHaveScreenshot('desktop-compact.png');
     await page.setViewportSize(desktop);
 
-    await page.getByRole('button', { name: 'Библиотека' }).click();
-    const history = page.getByRole('menuitem', { name: 'История' });
-    await expect(history).toBeVisible();
+    const libraryLink = page.getByRole('link', { name: 'Библиотека' });
+    await libraryLink.click();
+    await expect(page).toHaveURL(/\/library$/);
+    await expect(page.getByRole('heading', { name: 'Библиотека' })).toBeVisible();
+    const library = page.getByRole('navigation', { name: 'Библиотека' });
+    await expect(library.getByRole('link')).toHaveText(libraryItems);
     await expect(page).toHaveScreenshot('desktop-library.png');
-    await history.click();
+    await library.getByRole('link', { name: libraryItems[0] }).click();
     await expect(page).toHaveURL(/\/history$/);
     await expect(page.getByText(tracks[0].title, { exact: true })).toBeVisible();
+
+    await libraryLink.click();
+    await library.getByRole('link', { name: likedMusic.name }).click();
+    await expect(page).toHaveURL(/\/playlist\/LM$/);
+    await expect(page.getByRole('heading', { name: likedMusic.name })).toBeVisible();
 
     await submitSearch(page, 'unison');
     await expect(page).toHaveURL(/\/search\?q=unison$/);
@@ -102,6 +114,7 @@ test('mobile bottom navigation, album back button and search', async ({ page }) 
     const homeLink = navigation.getByRole('link', { name: 'Главная' });
     const searchLink = navigation.getByRole('link', { name: 'Поиск' });
     const libraryLink = navigation.getByRole('link', { name: 'Библиотека' });
+    const library = page.getByRole('navigation', { name: 'Библиотека' });
     const albumLink = page.getByRole('link', { name: album.name }).first();
     await expect(homeLink).toHaveAttribute('aria-current', 'page');
     await expect(albumLink).toBeVisible();
@@ -134,16 +147,29 @@ test('mobile bottom navigation, album back button and search', async ({ page }) 
     await expect(searchLink).toHaveAttribute('aria-current', 'page');
 
     await libraryLink.click();
-    await expect(page).toHaveURL(/\/history$/);
+    await expect(page).toHaveURL(/\/library$/);
     await expect(libraryLink).toHaveAttribute('aria-current', 'page');
+    await expect(library.getByRole('link')).toHaveText(libraryItems);
+    await library.getByRole('link', { name: libraryItems[0] }).click();
+    await expect(page).toHaveURL(/\/history$/);
     await expect(page.getByText(tracks[0].title, { exact: true })).toBeVisible();
+
+    await libraryLink.click();
+    await library.getByRole('link', { name: likedMusic.name }).click();
+    await expect(page).toHaveURL(/\/playlist\/LM$/);
+    await expect(page.getByRole('heading', { name: likedMusic.name })).toBeVisible();
+    await page.getByRole('button', { name: 'Назад' }).click();
+    await expect(page).toHaveURL(/\/library$/);
 });
 
 test('resizing keeps the current page and scroll position, while navigation resets the scroll', async ({ page }) => {
     await page.setViewportSize(mobile);
     await page.goto('/');
     const navigation = page.getByRole('navigation', { name: 'Основная навигация' });
-    await navigation.getByRole('link', { name: 'Библиотека' }).click();
+    const libraryLink = navigation.getByRole('link', { name: 'Библиотека' });
+    const historyItem = page.getByRole('link', { name: libraryItems[0] });
+    await libraryLink.click();
+    await historyItem.click();
     const heading = page.getByRole('heading', { name: 'История прослушиваний' });
     const originalHeading = await heading.elementHandle();
     const scrollPosition = top => originalHeading.evaluate((element, top) => {
@@ -156,13 +182,14 @@ test('resizing keeps the current page and scroll position, while navigation rese
 
     await expect.poll(() => scrollPosition(240)).toBe(240);
     await page.setViewportSize(desktop);
-    await expect(page.getByRole('button', { name: 'Библиотека' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Библиотека' })).toBeVisible();
     await expect(page).toHaveURL(/\/history$/);
     expect(await heading.evaluate((element, original) => element === original, originalHeading)).toBe(true);
     expect(await scrollPosition()).toBe(240);
 
     await page.setViewportSize(mobile);
     await navigation.getByRole('link', { name: 'Главная' }).click();
-    await navigation.getByRole('link', { name: 'Библиотека' }).click();
+    await libraryLink.click();
+    await historyItem.click();
     await expect(page.getByText(tracks[0].title, { exact: true })).toBeInViewport();
 });
