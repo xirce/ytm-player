@@ -115,7 +115,7 @@ test('mobile shows the carousel, expands the section and retains loaded cards wh
 
     await carousel.press('ArrowRight');
     await expect(page.getByRole('button', { name: 'Страница 2', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect.poll(() => carousel.evaluate(node => Math.abs(node.scrollLeft - node.clientWidth))).toBeLessThan(2);
+    await expect.poll(() => carousel.evaluate(node => node.scrollLeft)).toBe(await carousel.evaluate(node => node.clientWidth));
     await expect(page).toHaveScreenshot('mobile-carousel-next.png');
 
     await open.click();

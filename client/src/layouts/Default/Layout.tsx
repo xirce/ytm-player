@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { PlayerWrapper } from '../../components/Player/PlayerWrapper';
 import { useIsMobileLayout } from '../../hooks/useIsMobileLayout';
 import { DesktopHeader } from '../Desktop/DesktopHeader';
+import { MobileHeader } from '../Mobile/MobileHeader';
 import { MobileNavigation } from '../Mobile/MobileNavigation';
 import desktopStyles from '../Desktop/DesktopLayout.module.css';
 import mobileStyles from '../Mobile/MobileLayout.module.css';
@@ -14,6 +15,8 @@ export const Layout: React.FC = () => {
     const viewportStyles = isMobile ? mobileStyles : desktopStyles;
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const { pathname, search } = useLocation();
+    const rootPath = pathname.toLowerCase().split('/')[1];
+    const showMobileHeader = isMobile && ['', 'search', 'history', 'account', 'queue'].includes(rootPath);
 
     useLayoutEffect(() => {
         const container = scrollContainerRef.current;
@@ -26,7 +29,11 @@ export const Layout: React.FC = () => {
         <ScrollContainerContext.Provider value={scrollContainerRef}>
             <div className={styles.iosStatusBarBlurGuard} aria-hidden='true' />
             {isMobile ? <MobileNavigation /> : <DesktopHeader />}
-            <div className={`${styles.container} ${viewportStyles.container}`} ref={scrollContainerRef}>
+            <div
+                className={`${styles.container} ${viewportStyles.container}${showMobileHeader ? ` ${mobileStyles.withHeader}` : ''}`}
+                ref={scrollContainerRef}
+            >
+                {showMobileHeader && <MobileHeader />}
                 <div className={`${styles.content} ${viewportStyles.content}`}>
                     <Outlet />
                 </div>
