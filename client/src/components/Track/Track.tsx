@@ -32,7 +32,7 @@ export interface ITrackProps {
     showPlayCount?: boolean;
     showDuration?: boolean;
     compactPlayCount?: boolean;
-    mobileCard?: boolean;
+    coverCard?: boolean;
     playOnRowClick?: boolean;
     mobileDragHandle?: boolean;
     playWithRadioQueue?: boolean;
@@ -40,7 +40,7 @@ export interface ITrackProps {
 
 export const Track: React.FC<ITrackProps> = React.memo(({
     source, index, isPlaying, isCurrent, showPlayCount = false, showDuration = true,
-    compactPlayCount = false, mobileCard = false, playOnRowClick = false,
+    compactPlayCount = false, coverCard = false, playOnRowClick = false,
     mobileDragHandle = false, playWithRadioQueue = false, children
 }) => {
     const { setTracks, setTrackIndex, setIsPlaying, setPlayerExpanded, appendLeftTracks, appendTracks, updateTrackMetadata } = useAppAction();
@@ -52,7 +52,7 @@ export const Track: React.FC<ITrackProps> = React.memo(({
     const playerIsPlaying = useAppSelector(getIsPlaying);
     const resolvedIsCurrent = isCurrent ?? displayedTrack?.id === info.id;
     const resolvedIsPlaying = resolvedIsCurrent && (isPlaying ?? playerIsPlaying);
-    const imageUrl = mobileCard
+    const imageUrl = coverCard
         ? info.imageUrls?.medium ?? info.imageUrl
         : info.imageUrls?.small ?? info.imageUrl;
 
@@ -93,7 +93,7 @@ export const Track: React.FC<ITrackProps> = React.memo(({
 
     return (
         <div
-            className={`${resolvedIsCurrent ? styles.playingContainer : styles.container} ${pressed ? styles.touchPressed : ''} ${!showDuration ? styles.withoutDuration : ''} ${mobileCard ? styles.mobileCard : ''} ${mobileDragHandle ? styles.mobileDragHandle : ''}`}
+            className={`${resolvedIsCurrent ? styles.playingContainer : styles.container} ${pressed ? styles.touchPressed : ''} ${!showDuration ? styles.withoutDuration : ''} ${coverCard ? styles.coverCard : ''} ${mobileDragHandle ? styles.mobileDragHandle : ''}`}
             data-current-track={resolvedIsCurrent || undefined}
             onClick={handleRowClick}
             {...touchHandlers}
@@ -102,7 +102,7 @@ export const Track: React.FC<ITrackProps> = React.memo(({
                 event.stopPropagation();
                 playTrack();
             }}>
-                <img className={styles.image} src={imageUrl} alt={info.title} loading={mobileCard ? 'lazy' : undefined} referrerPolicy="no-referrer" />
+                <img className={styles.image} src={imageUrl} alt={info.title} loading={coverCard ? 'lazy' : undefined} referrerPolicy="no-referrer" />
                 {resolvedIsPlaying && <VolumeUpRounded className={styles.nowPlayingIcon} fontSize='large' />}
                 {info.id
                     ? resolvedIsPlaying

@@ -6,12 +6,12 @@ import { PlaylistBase } from './PlaylistBase';
 
 export interface IPlaylistProps {
     info: IPlaylistInfo;
-    mobileCard?: boolean;
+    coverCard?: boolean;
 }
 
-export const Playlist: React.FC<IPlaylistProps> = React.memo(({ info, mobileCard }) => {
+export const Playlist: React.FC<IPlaylistProps> = React.memo(({ info, coverCard }) => {
     const params = info.browseParams
         ? `?params=${encodeURIComponent(info.browseParams)}`
         : '';
-    return <PlaylistBase info={info} link={`/playlist/${info.id}${params}`} mobileCard={mobileCard} />;
+    return <PlaylistBase info={info} link={`/playlist/${info.id}${params}`} coverCard={coverCard} />;
 });

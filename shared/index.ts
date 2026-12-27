@@ -83,9 +83,12 @@ export type IHomeItem =
     | { type: 'playlist'; data: IPlaylistInfo }
     | { type: 'artist'; data: IArtistInfo };
 
+export type HomeSectionLayout = { type: 'covers' } | { type: 'rows'; rowsPerColumn: number };
+
 export interface IHomeSection {
     title: string;
     items: IHomeItem[];
+    layout?: HomeSectionLayout;
     continuation?: string | null;
 }
 

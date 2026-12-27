@@ -72,6 +72,71 @@ const scrollFeed = (page, toEnd) => page.getByRole('main').evaluate((main, toEnd
     container.scrollTop = toEnd ? container.scrollHeight : 0;
 }, toEnd);
 
+for (const [device, viewport] of Object.entries({ desktop, mobile })) {
+    test(`${device} lays out covers and four compact rows from the feed metadata`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        const rows = {
+            title: 'Компактные треки',
+            layout: { type: 'rows', rowsPerColumn: 4 },
+            items: Array.from({ length: 20 }, (_, index) => track(`row-${index}`, `Трек ${index}`, covers[0]))
+        };
+        const coverShelf = {
+            ...releases,
+            layout: { type: 'covers' },
+            items: Array.from({ length: 10 }, (_, index) => album(`cover-${index}`, `Альбом ${index}`, covers[1]))
+        };
+        await mockHome(page, { loadFeed: () => ({ sections: [rows, coverShelf], continuation: null }) });
+        await page.goto('/');
+
+        const rowShelf = page.getByRole('region', { name: `${rows.title}: карусель` });
+        const images = rowShelf.getByRole('img');
+        await expect(images).toHaveCount(20);
+        const first = await images.nth(0).boundingBox();
+        const fourth = await images.nth(3).boundingBox();
+        const fifth = await images.nth(4).boundingBox();
+        expect(fourth.x).toBe(first.x);
+        expect(fourth.y).toBeGreaterThan(first.y);
+        expect(fifth.x).toBeGreaterThan(first.x);
+        expect(fifth.y).toBe(first.y);
+        const columnStep = fifth.x - first.x;
+        const scrollLeft = () => rowShelf.evaluate(node => node.scrollLeft);
+        const scrollbarWidth = device === 'mobile' ? 'none' : 'auto';
+        await expect(rowShelf).toHaveCSS('scrollbar-width', scrollbarWidth);
+        await expect(rowShelf).toHaveCSS('scrollbar-color', 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
+        await rowShelf.press('ArrowRight');
+        await expect.poll(scrollLeft).toBeCloseTo(columnStep, 0);
+
+        await rowShelf.evaluate((node, step) => node.scrollTo({ left: step * 0.6 }), columnStep);
+        await expect.poll(scrollLeft).toBeCloseTo(columnStep, 0);
+
+        const scrollEnd = await rowShelf.evaluate(node => {
+            node.scrollTo({ left: node.scrollWidth });
+            return node.scrollWidth - node.clientWidth;
+        });
+        const lastColumnOffset = Math.round(scrollEnd / columnStep) * columnStep;
+        await expect.poll(scrollLeft).toBeCloseTo(lastColumnOffset, 0);
+
+        const coversRegion = page.getByRole('region', { name: `${coverShelf.title}: карусель` });
+        await expect(coversRegion).toHaveCSS('scrollbar-width', scrollbarWidth);
+        const coverImages = coversRegion.getByRole('img');
+        await expect(coverImages).toHaveCount(10);
+        const firstCover = await coverImages.nth(0).boundingBox();
+        const secondCover = await coverImages.nth(1).boundingBox();
+        expect(secondCover.y).toBe(firstCover.y);
+        expect(secondCover.x).toBeGreaterThan(firstCover.x);
+        expect(firstCover.width).toBeGreaterThan(first.width);
+
+        if (device === 'desktop') {
+            await page.getByRole('heading', { name: rows.title }).hover();
+            await expect(rowShelf).toHaveCSS('scrollbar-color', 'auto');
+            await expect(coversRegion).toHaveCSS('scrollbar-color', 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
+            await coversRegion.hover();
+            await expect(coversRegion).toHaveCSS('scrollbar-color', 'auto');
+            await expect(rowShelf).toHaveCSS('scrollbar-color', 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)');
+        }
+    });
+}
+
 test('desktop shows the full feed and appends the next page without duplicate sections', async ({ page }) => {
     const continuations = [];
     await page.setViewportSize(desktop);

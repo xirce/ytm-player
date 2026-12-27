@@ -7,6 +7,7 @@
 
 .section {
     min-width: 0;
+    container-type: inline-size;
 }
 
 .sectionHeading {
@@ -19,6 +20,69 @@
     flex: 1;
     min-width: 0;
     margin: 0;
+}
+
+.shelf {
+    display: grid;
+    grid-auto-flow: column;
+    align-items: start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-color: transparent transparent;
+}
+
+.section:hover .shelf {
+    scrollbar-color: auto;
+}
+
+@media (max-width: 700px) {
+    .shelf {
+        scrollbar-width: none;
+    }
+
+    .shelf::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.shelf > * {
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.coverShelf {
+    grid-auto-columns: clamp(132px, 42vw, 184px);
+    gap: 16px;
+}
+
+.rowShelf {
+    grid-auto-columns: 100%;
+    gap: 8px 16px;
+    scroll-snap-type: x mandatory;
+}
+
+@container (min-width: 656px) {
+    .rowShelf {
+        grid-auto-columns: calc((100% - 16px) / 2);
+    }
+}
+
+@container (min-width: 992px) {
+    .rowShelf {
+        grid-auto-columns: calc((100% - 32px) / 3);
+    }
+}
+
+@container (min-width: 1328px) {
+    .rowShelf {
+        grid-auto-columns: calc((100% - 48px) / 4);
+    }
+}
+
+.rowShelf > * {
+    margin-bottom: 0;
+    scroll-snap-stop: always;
 }
 
 .loadMore {

@@ -2,7 +2,8 @@ import React, { useRef, useState, type RefObject } from 'react';
 import IconButton from '@mui/material/IconButton';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
-import type { IHomeItem } from '../../../../shared';
+import type { HomeSectionLayout, IHomeItem } from '../../../../shared';
+import { HomeSectionItems } from './HomeSectionItems';
 import commonStyles from './Home.module.css';
 import styles from './MobileHome.module.css';
 
@@ -65,6 +66,7 @@ export interface MobileHomeSectionOptions {
 }
 
 interface MobileHomeSectionProps extends HomeCardsProps, MobileHomeSectionOptions {
+    layout?: HomeSectionLayout;
     endRef: RefObject<HTMLDivElement>;
     isFetching: boolean;
     isError: boolean;
@@ -72,7 +74,7 @@ interface MobileHomeSectionProps extends HomeCardsProps, MobileHomeSectionOption
 }
 
 export const MobileHomeSection: React.FC<MobileHomeSectionProps> = ({
-    title, items, renderItem, mode, onToggle, endRef, isFetching, isError, loadMore
+    title, items, renderItem, mode, onToggle, layout, endRef, isFetching, isError, loadMore
 }) => (
     <section className={commonStyles.section}>
         <div className={`${commonStyles.sectionHeading} ${styles.sectionHeading}`}>
@@ -84,9 +86,11 @@ export const MobileHomeSection: React.FC<MobileHomeSectionProps> = ({
                 <ChevronRightRounded />
             </IconButton>}
         </div>
-        {mode === 'carousel'
+        {mode === 'carousel' && layout?.type !== 'rows'
             ? <ListenAgainCarousel title={title} items={items} renderItem={renderItem} />
-            : <div className={styles.items}>{items.map(renderItem)}</div>}
+            : <HomeSectionItems title={title} gridClassName={styles.items} layout={layout}>
+                {items.map(renderItem)}
+            </HomeSectionItems>}
         {mode === 'expanded' && <div ref={endRef} className={commonStyles.loadMore} aria-live='polite'>
             {isFetching && 'Загружаем ещё карточки...'}
             {isError && <button type='button' onClick={loadMore}>

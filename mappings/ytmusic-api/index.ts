@@ -256,8 +256,18 @@ export const mapToHomeSection = (source: YTNodes.MusicCarouselShelf): IHomeSecti
         .filter((item): item is IHomeItem => Boolean(item));
 
     if (!items.length) return undefined;
+    const usesRows = source.contents.every(item => item instanceof YTNodes.MusicResponsiveListItem);
+    const usesCovers = source.contents.every(item => item instanceof YTNodes.MusicTwoRowItem);
+    const rows = source.num_items_per_column;
+    const layout: IHomeSection['layout'] = (usesRows || usesCovers)
+        && rows !== undefined && Number.isSafeInteger(rows) && rows > 0
+        ? { type: 'rows', rowsPerColumn: rows }
+        : usesRows ? { type: 'rows', rowsPerColumn: 1 }
+            : usesCovers ? { type: 'covers' } : undefined;
+
     return {
         title: source.header?.title.toString() ?? '',
-        items
+        items,
+        ...(layout && { layout })
     };
 };

@@ -59,6 +59,8 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ section, mobile }) => 
     }, [expanded, cursor, items.length, visibleCount, loadMore, sectionRequest.isError]);
 
     const isQuickPicks = isQuickPicksSection(section);
+    const layout = expanded ? undefined : section.layout;
+    const coverCard = layout?.type === 'covers' || (Boolean(mobile) && layout?.type !== 'rows');
     const tracks = items
         .filter((item): item is Extract<typeof item, { type: 'track' }> => item.type === 'track')
         .map(item => item.data);
@@ -68,22 +70,23 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ section, mobile }) => 
         switch (item.type) {
             case 'track':
                 return <Track source={tracks} index={tracks.indexOf(item.data)} showPlayCount
-                    showDuration={!isQuickPicks} compactPlayCount={isQuickPicks} mobileCard
+                    showDuration={!isQuickPicks} compactPlayCount={isQuickPicks} coverCard={coverCard}
                     playWithRadioQueue key={key} />;
-            case 'album': return <Album info={item.data} mobileCard key={key} />;
-            case 'playlist': return <Playlist info={item.data} mobileCard key={key} />;
-            case 'artist': return <Artist info={item.data} mobileCard key={key} />;
+            case 'album': return <Album info={item.data} coverCard={coverCard} key={key} />;
+            case 'playlist': return <Playlist info={item.data} coverCard={coverCard} key={key} />;
+            case 'artist': return <Artist info={item.data} coverCard={coverCard} key={key} />;
         }
     };
 
     if (!mobile) {
-        return <DesktopHomeSection title={section.title}>{items.map(renderItem)}</DesktopHomeSection>;
+        return <DesktopHomeSection title={section.title} layout={layout}>{items.map(renderItem)}</DesktopHomeSection>;
     }
 
     return (
         <MobileHomeSection
             {...mobile}
             title={section.title}
+            layout={layout}
             items={expanded ? items.slice(0, visibleCount) : items}
             renderItem={renderItem}
             endRef={endRef}

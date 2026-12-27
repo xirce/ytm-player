@@ -10,17 +10,17 @@ import styles from './SearchResult.module.css';
 export interface IPlaylistBaseProps {
     info: IPlaylistInfo | IAlbumInfo;
     link: string;
-    mobileCard?: boolean;
+    coverCard?: boolean;
 }
 
-export const PlaylistBase: React.FC<IPlaylistBaseProps> = React.memo(({ info, link, mobileCard }) => {
+export const PlaylistBase: React.FC<IPlaylistBaseProps> = React.memo(({ info, link, coverCard }) => {
     const { pressed, touchHandlers } = useTouchPress();
     return (
-        <div className={`${styles.container} ${pressed ? styles.touchPressed : ''} ${mobileCard ? styles.mobileCard : ''}`} {...touchHandlers}>
+        <div className={`${styles.container} ${pressed ? styles.touchPressed : ''} ${coverCard ? styles.coverCard : ''}`} {...touchHandlers}>
             <Link to={link}>
                 <div className={styles.content}>
                     <div className={styles.imageContainer}>
-                        <img className={styles.image} src={info.imageUrl} alt={info.name} loading={mobileCard ? 'lazy' : undefined} referrerPolicy="no-referrer" />
+                        <img className={styles.image} src={info.imageUrl} alt={info.name} loading={coverCard ? 'lazy' : undefined} referrerPolicy="no-referrer" />
                     </div>
                     <div className={styles.infoContainer}>
                         <span className={styles.name}>{info.name}</span>
