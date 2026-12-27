@@ -123,6 +123,7 @@ export interface ISabrFormat {
 export interface ITrackPlaybackSource {
     manifest: string;
     sabr: {
+        trackId: string;
         streamingUrl: string;
         ustreamerConfig: string;
         poToken: string;

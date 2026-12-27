@@ -1,4 +1,10 @@
-import { ShakaSabrPlayerAdapter } from './ShakaSabrAdapter';
+import { createSabrAdapter, ShakaSabrPlayerAdapter } from './ShakaSabrAdapter';
+
+jest.mock('googlevideo/utils', () => ({
+    FormatKeyUtils: { fromFormat: format => format.itag + ':' },
+    Logger: { getInstance: () => ({ setLogLevels: jest.fn() }) },
+    buildSabrFormat: format => format
+}), { virtual: true });
 
 const mockProcessChunk = jest.fn();
 
@@ -29,6 +35,70 @@ describe('ShakaSabrPlayerAdapter', () => {
             configurable: true,
             value: jest.fn()
         });
+    });
+
+    it('rejects terminal errors and empty MediaEnd instead of delivering empty audio', async () => {
+        const bridge = new ShakaSabrPlayerAdapter({}, {}, 1);
+        const metadata = { isUMP: true };
+        bridge.metadataManager = { getRequestMetadata: () => metadata };
+        mockProcessChunk.mockResolvedValue({ done: true });
+        await expect(bridge.processUmp('segment', new ArrayBuffer(1))).rejects.toThrow('complete segment');
+        metadata.error = { sabrError: { code: 5 } };
+        await expect(bridge.processUmp('segment', new ArrayBuffer(1))).rejects.toThrow('server error');
+    });
+
+    it('refreshes rejected attestation and requests the same segment with a bounded retry count', async () => {
+        const bridge = new ShakaSabrPlayerAdapter({}, {}, 1);
+        const metadata = {
+            isSABR: true, format: { itag: 251 }, byteRange: { start: 5, end: 9 },
+            streamInfo: { streamProtectionStatus: { status: 3 } }
+        };
+        bridge.metadataManager = { getRequestMetadata: () => metadata };
+        const refresh = jest.fn().mockResolvedValue(undefined);
+        bridge.registerContextRefresh(refresh);
+        const context = { segment: { startTime: 69 } };
+        const media = { data: new Uint8Array([9]) };
+        bridge.makeRequest = jest.fn().mockResolvedValue(media);
+        const process = depth => bridge.handleResponse('segment', 'POST', {},
+            bridge.finishUmpResponse(metadata), context, depth);
+        await expect(process(0)).resolves.toBe(media);
+        expect(bridge.makeRequest).toHaveBeenCalledWith('sabr://audio?key=251%3A',
+            { Range: 'bytes=5-9' }, context, 1);
+        await expect(process(3)).rejects.toThrow('limit');
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('coalesces reloads, replaces the context in place and cancels refresh on dispose', async () => {
+        const adapter = {
+            onMintPoToken: jest.fn(), onReloadPlayerResponse: jest.fn(), attach: jest.fn(),
+            setStreamingURL: jest.fn(), setUstreamerConfig: jest.fn(), setServerAbrFormats: jest.fn(),
+            dispose: jest.fn()
+        };
+        require('googlevideo/sabr-streaming-adapter').SabrStreamingAdapter.mockImplementationOnce(() => adapter);
+        const config = { trackId: 'test', poToken: 'old', formats: [] };
+        const bridge = new ShakaSabrPlayerAdapter({}, {}, 1);
+        const source = createSabrAdapter(bridge, config, {});
+        const mint = adapter.onMintPoToken.mock.calls[0][0];
+        const reload = adapter.onReloadPlayerResponse.mock.calls[0][0];
+        const original = global.fetch;
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({
+            ...config, poToken: 'new', ustreamerConfig: 'updated', streamingUrl: '/api/tracks/sabr-proxy'
+        }) });
+        try {
+            expect(await mint()).toBe('old');
+            await Promise.all([reload({ reloadPlaybackParams: { token: 'test' } }), bridge.refreshContext()]);
+            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(global.fetch.mock.calls[0][1].body).toBe(JSON.stringify({ token: 'test' }));
+            expect(await mint()).toBe('new');
+            expect(adapter.setUstreamerConfig).toHaveBeenLastCalledWith('updated');
+            const pending = reload({});
+            source.dispose();
+            expect(global.fetch.mock.calls[1][1].signal.aborted).toBe(true);
+            await expect(pending).rejects.toThrow('source changed');
+            expect(adapter.setUstreamerConfig).toHaveBeenCalledTimes(2);
+        } finally {
+            global.fetch = original;
+        }
     });
 
     it('returns a SABR segment at MediaEnd without waiting for the response to close', async () => {

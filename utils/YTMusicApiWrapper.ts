@@ -1,4 +1,4 @@
-import { Constants, Innertube, MusicPlaylistShelfContinuation, Platform, Types, UniversalCache, YTMusic, YTNodes } from 'youtubei.js';
+import { Constants, Innertube, MusicPlaylistShelfContinuation, Platform, Types, UniversalCache, Utils, YTMusic, YTNodes } from 'youtubei.js';
 import { IPlaylist, IPlaylistPage, ISabrFormat, ITrackBase } from '../shared';
 import { getThumbnailUrl, mapPlaylistPanelVideoToTrack, mapToArtistInfo, mapToTrack } from '../mappings/ytmusic-api';
 import { HttpTokenProvider, TokenProvider } from './tokenProvider';
@@ -95,17 +95,21 @@ export class YTMusicApiWrapper {
 
     public async getTrackUrl(
         id: string,
-        urlTransformer?: (url: URL) => URL,
-        seedUrlTransformer?: (url: URL) => URL
+        { seedUrlTransformer, refresh }: {
+            seedUrlTransformer?: (url: URL) => URL;
+            refresh?: { token?: string };
+        } = {}
     ): Promise<TrackUrlResult> {
         const startedAt = performance.now();
-        const poToken = await this.tokenProvider.getToken(id);
+        const poToken = await this.tokenProvider.getToken(id, Boolean(refresh));
         const tokenReadyAt = performance.now();
-        const musicInfo = await this.innertube.music.getInfo(id, { po_token: poToken });
+        const musicInfo = refresh
+            ? await this.reloadTrackInfo(id, poToken, refresh.token)
+            : await this.innertube.music.getInfo(id, { po_token: poToken });
         const infoReadyAt = performance.now();
 
-        const manifest = await musicInfo.toDash({
-            url_transformer: mediaUrl => urlTransformer?.(mediaUrl) ?? mediaUrl,
+        const manifest = refresh ? undefined : await musicInfo.toDash({
+            url_transformer: mediaUrl => mediaUrl,
             format_filter: format => !format.has_audio || format.has_video,
             manifest_options: { is_sabr: true }
         });
@@ -116,20 +120,17 @@ export class YTMusicApiWrapper {
         const ustreamerConfig = musicInfo.player_config?.media_common_config
             .media_ustreamer_request_config?.video_playback_ustreamer_config;
         const context = this.innertube.session.context.client;
-        const clientName = Number(Constants.CLIENT_NAME_IDS[
-            context.clientName as keyof typeof Constants.CLIENT_NAME_IDS
-        ] ?? Constants.CLIENT_NAME_IDS.WEB_REMIX);
         const formats = await Promise.all((musicInfo.streaming_data?.adaptive_formats ?? [])
             .filter(format => format.has_audio && !format.has_video)
             .map(async format => {
                 let seedUrl: string | undefined;
-                try {
-                    const directUrl = await format.decipher(this.innertube.session.player);
-                    if (directUrl) {
-                        seedUrl = seedUrlTransformer?.(new URL(directUrl)).toString();
+                if (seedUrlTransformer) {
+                    try {
+                        const directUrl = await format.decipher(this.innertube.session.player);
+                        if (directUrl) seedUrl = seedUrlTransformer(new URL(directUrl)).toString();
+                    } catch {
+                        // Playback remains available without a direct seed URL.
                     }
-                } catch {
-                    // Playback remains available when a direct seed URL cannot be deciphered.
                 }
                 return {
                     itag: format.itag,
@@ -163,8 +164,8 @@ export class YTMusicApiWrapper {
             streamingUrl,
             ustreamerConfig,
             clientInfo: {
-                clientName,
-                clientVersion: context.clientVersion,
+                clientName: Number(Constants.CLIENT_NAME_IDS.WEB_REMIX),
+                clientVersion: Constants.CLIENTS.YTMUSIC.VERSION,
                 osName: context.osName,
                 osVersion: context.osVersion
             },
@@ -176,6 +177,24 @@ export class YTMusicApiWrapper {
                 total: finishedAt - startedAt
             }
         };
+    }
+
+    private async reloadTrackInfo(videoId: string, poToken: string, token?: string) {
+        // music.getInfo does not expose reload parameters. Only /player is needed here.
+        const { actions, session } = this.innertube;
+        const response = await actions.execute('/player', {
+            videoId, client: 'YTMUSIC', racyCheckOk: true, contentCheckOk: true,
+            playbackContext: {
+                contentPlaybackContext: {
+                    vis: 0, splay: false, lactMilliseconds: '-1',
+                    signatureTimestamp: session.player?.signature_timestamp
+                }
+            },
+            ...(token && { reloadPlaybackParams: { token } }),
+            serviceIntegrityDimensions: { poToken }
+        });
+        if (!response.success) throw new Error('YouTube player refresh failed');
+        return new YTMusic.TrackInfo([response], actions, Utils.generateRandomString(16));
     }
 
     public async getArtist(id: string): Promise<YTMusic.Artist> {

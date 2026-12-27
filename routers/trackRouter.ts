@@ -92,15 +92,13 @@ interface TrackUrlResponse {
 }
 
 async function fetchTrackUrl(id: string, proxyBaseUrl: string): Promise<TrackUrlResponse> {
-    const result = await ytmusic.getTrackUrl(
-        id,
-        undefined,
-        mediaUrl => {
+    const result = await ytmusic.getTrackUrl(id, {
+        seedUrlTransformer: mediaUrl => {
             const proxyUrl = new URL('/api/tracks/proxy', proxyBaseUrl);
             proxyUrl.searchParams.set('url', mediaUrl.toString());
             return proxyUrl;
         }
-    );
+    });
     const { manifest, timings } = result;
 
     if (!manifest || !result.streamingUrl || !result.ustreamerConfig)
@@ -113,6 +111,7 @@ async function fetchTrackUrl(id: string, proxyBaseUrl: string): Promise<TrackUrl
         source: {
             manifest: `data:application/dash+xml;charset=utf-8;base64,${base64}`,
             sabr: {
+                trackId: id,
                 streamingUrl: proxyUrl.toString(),
                 ustreamerConfig: result.ustreamerConfig,
                 poToken: result.poToken,
@@ -459,6 +458,26 @@ router.get('/proxy', asyncHandler(async (req, res) => {
             res.destroy(error as Error);
         })
         .pipe(res);
+}));
+
+router.post('/:id/sabr-context', asyncHandler(async (req, res) => {
+    const trackId = getRequiredParam(req, 'id');
+    const token = req.body?.token;
+    if (token !== undefined && (typeof token !== 'string' || token.length > 8192)) {
+        throw new HttpError(400, 'Invalid playback context');
+    }
+    const result = await ytmusic.getTrackUrl(trackId, { refresh: { token } })
+        .catch(() => { throw new HttpError(502, 'SABR context refresh failed'); });
+    const { streamingUrl, ustreamerConfig, poToken, clientInfo, formats } = result;
+    if (!streamingUrl || !ustreamerConfig || !formats.length) {
+        throw new HttpError(502, 'Missing SABR playback data');
+    }
+    const context: ITrackPlaybackSource['sabr'] = {
+        trackId, ustreamerConfig, poToken, clientInfo, formats,
+        streamingUrl: `/api/tracks/sabr-proxy?url=${encodeURIComponent(streamingUrl)}`
+    };
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(context);
 }));
 
 router.get('/:id/playback', asyncHandler(async (req, res) => {

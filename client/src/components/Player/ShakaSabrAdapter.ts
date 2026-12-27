@@ -9,6 +9,8 @@ const loadSabrRuntime = () => require('googlevideo/sabr-streaming-adapter') as {
     };
 };
 const loadUtilsRuntime = () => require('googlevideo/utils') as {
+    Logger: { getInstance(): { setLogLevels(): void } };
+    FormatKeyUtils: { fromFormat(format: unknown): string | undefined };
     buildSabrFormat(format: ITrackPlaybackSource['sabr']['formats'][number]): any;
 };
 
@@ -121,6 +123,18 @@ interface StreamingRequest {
 }
 
 class IncompleteSabrResponseError extends Error {}
+const MAX_FOLLOW_UPS = 3;
+
+interface UmpMetadata {
+    error?: { sabrError?: { code?: number } };
+    streamInfo?: {
+        mediaHeader?: { sequenceNumber?: number };
+        redirect?: { url?: string };
+        sabrContextUpdate?: { type?: number; value?: Uint8Array };
+        streamProtectionStatus?: { status?: number };
+        reloadPlaybackContext?: object;
+    };
+}
 
 let schemeSequence = 0;
 
@@ -138,6 +152,11 @@ export class ShakaSabrPlayerAdapter {
     private cache: any;
     private requestInterceptor?: RequestInterceptor;
     private responseInterceptor?: ResponseInterceptor;
+    private refreshContext?: () => Promise<void>;
+
+    registerContextRefresh(refresh: () => Promise<void>): void {
+        this.refreshContext = refresh;
+    }
     private filtersRegistered = false;
     private timingContexts = new Map<string, { range?: string; hasSegment: boolean } & CoalescingDiagnostics>();
     private localObjectUrls = new Set<string>();
@@ -246,6 +265,8 @@ export class ShakaSabrPlayerAdapter {
     }
 
     dispose(): void {
+        this.refreshContext = undefined;
+        this.activeStreamingControllers.forEach(controller => controller.abort());
         this.requestInterceptor = undefined;
         this.responseInterceptor = undefined;
         this.metadataManager = undefined;
@@ -373,14 +394,8 @@ export class ShakaSabrPlayerAdapter {
             response.data = await this.processUmp(url, response.data);
             this.reportTiming('processed', url, response.originalRequest?.headers, context, response.data.byteLength);
         }
-        const updated = await this.responseInterceptor({
-            url,
-            method: response.originalRequest?.method || 'POST',
-            headers: response.headers || {},
-            data: response.data,
-            makeRequest: (nextUrl: string, headers: Record<string, string>) =>
-                this.makeRequest(nextUrl, headers, context)
-        });
+        const updated = await this.handleResponse(url, response.originalRequest?.method || 'POST',
+            response.headers || {}, response.data, context, 0);
         if (updated?.data) response.data = this.toArrayBuffer(updated.data);
         response.data = await this.finishCoalescedRequest(url, response.data, context);
         this.reportTiming('delivered', url, response.originalRequest?.headers, context, response.data.byteLength);
@@ -666,7 +681,37 @@ export class ShakaSabrPlayerAdapter {
         this.localObjectUrls.clear();
     }
 
-    private async makeRequest(url: string, headers: Record<string, string>, context?: ShakaContext): Promise<any> {
+    private async handleResponse(url: string, method: string, headers: Record<string, string>,
+        data: ArrayBuffer, context: ShakaContext | undefined, depth: number): Promise<any> {
+        const manager = this.metadataManager;
+        const metadata = manager?.getRequestMetadata(url);
+        const follow = (nextUrl: string, nextHeaders: Record<string, string>) => {
+            if (!manager || manager !== this.metadataManager) throw new Error('SABR source changed');
+            if (depth >= MAX_FOLLOW_UPS) throw new Error('SABR follow-up limit reached');
+            return this.makeRequest(nextUrl, nextHeaders, context, depth + 1);
+        };
+        const info = metadata?.streamInfo;
+        const status = info?.streamProtectionStatus?.status;
+        const response = { url, method, headers, data, makeRequest: follow };
+        if (!data.byteLength && depth >= MAX_FOLLOW_UPS) throw new Error('SABR follow-up limit reached');
+        // googlevideo handles redirects and reloads, but does not retry failed attestation.
+        if (!data.byteLength && !info?.reloadPlaybackContext && !info?.redirect?.url &&
+            (status === 3 || (status === 2 && !info?.sabrContextUpdate)) && this.refreshContext && metadata.isSABR) {
+            const key = loadUtilsRuntime().FormatKeyUtils.fromFormat(metadata.format);
+            if (!key) throw new Error('SABR protection retry unavailable');
+            manager?.getRequestMetadata(url, true);
+            await this.refreshContext();
+            const range = metadata.byteRange;
+            return follow(`sabr://audio?key=${encodeURIComponent(key)}`,
+                range ? { Range: `bytes=${range.start}-${range.end}` } : {});
+        }
+        const updated = await this.responseInterceptor?.(response) ?? response;
+        if (!updated.data?.byteLength) throw new Error('SABR returned no media after processing');
+        return updated;
+    }
+
+    private async makeRequest(url: string, headers: Record<string, string>, context?: ShakaContext, depth = 0): Promise<any> {
+        const manager = this.metadataManager;
         const request = {
             url,
             method: 'GET',
@@ -674,39 +719,33 @@ export class ShakaSabrPlayerAdapter {
             segment: this.toSegment(context)
         };
         const modified = this.requestInterceptor ? await this.requestInterceptor(request) : request;
+        if (manager !== this.metadataManager) throw new Error('SABR source changed');
         const requestUrl = this.toProxyUrl(modified.url, this.takeHedgeSlot());
         const timingHeaders = { ...headers, ...modified.headers };
         this.reportTiming('request', requestUrl, timingHeaders, context);
         const requestController = new AbortController();
-        const upstream = await fetch(requestUrl, {
+        this.activeStreamingControllers.add(requestController);
+        const result = await fetch(requestUrl, {
             method: modified.method,
             headers: { ...modified.headers, 'Content-Type': 'application/x-protobuf' },
             body: this.toBody(modified.body),
             signal: requestController.signal
-        });
-        const { data, receivedBytes, responseHash, prefixHash, mediaEndBytes } = await this.readResponseData(
-            requestUrl,
-            upstream,
-            () => requestController.abort()
-        );
+        }).then(async upstream => ({
+            headers: Object.fromEntries(upstream.headers.entries()),
+            ...await this.readResponseData(requestUrl, upstream, () => requestController.abort())
+        })).finally(() => this.activeStreamingControllers.delete(requestController));
+        if (manager !== this.metadataManager) throw new Error('SABR source changed');
+        const { data, receivedBytes, responseHash, prefixHash, mediaEndBytes } = result;
         this.reportTiming('response', requestUrl, timingHeaders, context, receivedBytes, {
             responseHash,
             prefixHash,
             mediaEndBytes
         });
         this.reportTiming('processed', requestUrl, timingHeaders, context, data.byteLength);
-        const result = {
-            url: requestUrl,
-            method: modified.method,
-            headers: Object.fromEntries(upstream.headers.entries()),
-            data,
-            makeRequest: (nextUrl: string, nextHeaders: Record<string, string>) =>
-                this.makeRequest(nextUrl, nextHeaders, context)
-        };
-        const updated = this.responseInterceptor ? await this.responseInterceptor(result) : result;
+        const updated = await this.handleResponse(requestUrl, modified.method, result.headers, data, context, depth);
         const delivered = updated?.data ? this.toArrayBuffer(updated.data) : data;
         this.reportTiming('delivered', requestUrl, timingHeaders, context, delivered.byteLength);
-        return updated ?? result;
+        return updated;
     }
 
     private async readResponseData(
@@ -721,10 +760,16 @@ export class ShakaSabrPlayerAdapter {
         mediaEndBytes?: number;
     }> {
         if (!response.ok) {
+            console.warn('[SABR] segment HTTP error', { status: response.status, position: this.getPlayerTime() });
             void response.body?.cancel().catch(() => undefined);
             throw new IncompleteSabrResponseError(`SABR HTTP ${response.status}`);
         }
         const metadata = this.metadataManager?.getRequestMetadata(url);
+        // Shaka reuses request metadata on transport retries, including previous UMP errors.
+        if (metadata?.error) {
+            delete metadata.error;
+            delete metadata.streamInfo;
+        }
         if (!metadata?.isUMP || !response.body) {
             const raw = await response.arrayBuffer();
             const bytes = new Uint8Array(raw);
@@ -766,16 +811,16 @@ export class ShakaSabrPlayerAdapter {
             const result = await processor.processChunk(chunk.value);
             if (!result?.done) continue;
 
-            // MediaEnd is a complete segment boundary. Do not wait for the SABR
-            // HTTP response to close; the remaining bytes are not needed by Shaka.
-            abortRequest?.();
+            // A terminal UMP part may be a control message instead of MediaEnd.
             void reader.cancel().catch(() => undefined);
+            const data = this.finishUmpResponse(metadata, result.data);
+            abortRequest?.();
             return {
-                data: result.data ? this.toArrayBuffer(result.data) : new ArrayBuffer(0),
+                data,
                 receivedBytes,
                 responseHash: formatHash(responseHash),
                 prefixHash: formatHash(prefixHash),
-                mediaEndBytes: receivedBytes
+                mediaEndBytes: data.byteLength ? receivedBytes : undefined
             };
         }
     }
@@ -785,16 +830,29 @@ export class ShakaSabrPlayerAdapter {
         if (!metadata?.isUMP) return data;
         const { SabrUmpProcessor } = loadSabrRuntime();
         const result = await new SabrUmpProcessor(metadata, this.cache).processChunk(new Uint8Array(data));
-        if (!result?.done) return this.finishUmpResponse(metadata);
-        return result.data ? this.toArrayBuffer(result.data) : new ArrayBuffer(0);
+        return this.finishUmpResponse(metadata, result?.done ? result.data : undefined);
     }
 
-    private finishUmpResponse(metadata: {
-        streamInfo?: { redirect?: { url?: string }; sabrContextUpdate?: { type?: number; value?: Uint8Array } };
-    }): ArrayBuffer {
-        const { redirect, sabrContextUpdate } = metadata.streamInfo ?? {};
+    private finishUmpResponse(metadata: UmpMetadata, data?: Uint8Array): ArrayBuffer {
+        const { redirect, sabrContextUpdate, reloadPlaybackContext, streamProtectionStatus, mediaHeader }
+            = metadata.streamInfo ?? {};
+        const status = streamProtectionStatus?.status;
+        const buffered = this.mediaElement.buffered;
+        const diagnostic = {
+            sequence: mediaHeader?.sequenceNumber, bytes: data?.byteLength ?? 0,
+            position: this.getPlayerTime(), bufferedEnd: buffered?.length ? buffered.end(buffered.length - 1) : 0,
+            protection: status, reload: Boolean(reloadPlaybackContext), errorCode: metadata.error?.sabrError?.code
+        };
+        if (metadata.error || reloadPlaybackContext || status === 3 || (!data?.byteLength && status === 2)) {
+            console.warn('[SABR] control response', diagnostic);
+        } else {
+            console.debug('[SABR] segment', diagnostic);
+        }
+        if (metadata.error) throw new IncompleteSabrResponseError('SABR server error');
+        if (data?.byteLength && status !== 3) return this.toArrayBuffer(data);
         // A control-only response can ask the SABR interceptor to make a follow-up request.
-        if (redirect?.url || (sabrContextUpdate?.type !== undefined && sabrContextUpdate.value?.length)) {
+        if (reloadPlaybackContext || status === 3 || status === 2 || redirect?.url ||
+            (sabrContextUpdate?.type !== undefined && sabrContextUpdate.value?.length)) {
             return new ArrayBuffer(0);
         }
         throw new IncompleteSabrResponseError('SABR response ended before a complete segment arrived');
@@ -873,15 +931,43 @@ export function createSabrAdapter(
     player: unknown
 ): any {
     const { SabrStreamingAdapter } = loadSabrRuntime();
-    const { buildSabrFormat } = loadUtilsRuntime();
+    const { buildSabrFormat, Logger } = loadUtilsRuntime();
+    // The library's default INFO logs include redirect URLs and reload tokens.
+    Logger.getInstance().setLogLevels();
     const adapter = new SabrStreamingAdapter({
         playerAdapter: bridge,
         clientInfo: config.clientInfo
     });
-    adapter.onMintPoToken(async () => config.poToken);
+    let poToken = config.poToken;
+    let pending: Promise<void> | undefined;
+    const controller = new AbortController();
+    const refresh = (token?: string): Promise<void> => {
+        if (pending) return pending;
+        pending = fetch(`/api/tracks/${encodeURIComponent(config.trackId)}/sabr-context`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token }), signal: controller.signal
+        }).then(async response => {
+            if (!response.ok) throw new Error(`SABR context HTTP ${response.status}`);
+            const next: ITrackPlaybackSource['sabr'] = await response.json();
+            if (controller.signal.aborted || next.trackId !== config.trackId) throw new Error('SABR source changed');
+            adapter.setStreamingURL(new URL(next.streamingUrl, window.location.origin).toString());
+            adapter.setUstreamerConfig(next.ustreamerConfig);
+            adapter.setServerAbrFormats(next.formats.map(buildSabrFormat));
+            poToken = next.poToken;
+            console.debug('[SABR] playback context refreshed');
+        }).catch(error => {
+            if (!controller.signal.aborted) console.warn('[SABR] playback context refresh failed');
+            throw error;
+        }).finally(() => { pending = undefined; });
+        return pending;
+    };
+    adapter.onMintPoToken(async () => poToken);
+    adapter.onReloadPlayerResponse((context: { reloadPlaybackParams?: { token?: string } }) =>
+        refresh(context.reloadPlaybackParams?.token));
+    bridge.registerContextRefresh(refresh);
     adapter.attach(player);
     adapter.setStreamingURL(config.streamingUrl);
     adapter.setUstreamerConfig(config.ustreamerConfig);
     adapter.setServerAbrFormats(config.formats.map(buildSabrFormat));
-    return adapter;
+    return { dispose() { controller.abort(); adapter.dispose(); } };
 }

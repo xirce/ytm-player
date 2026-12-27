@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export interface TokenProvider {
-    getToken(contentBinding: string): Promise<string>;
+    getToken(contentBinding: string, refresh?: boolean): Promise<string>;
 }
 
 interface PoTokenResponse {
@@ -18,34 +18,41 @@ interface CachedToken {
 export class HttpTokenProvider implements TokenProvider {
     private readonly endpoint: URL;
     private readonly cache = new Map<string, CachedToken>();
-    private readonly pending = new Map<string, Promise<string>>();
+    private readonly pending = new Map<string, { request: Promise<string>; refresh: boolean }>();
 
     public constructor(baseUrl: string) {
         this.endpoint = new URL('/get_pot', baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
     }
 
-    public async getToken(contentBinding: string): Promise<string> {
+    public async getToken(contentBinding: string, refresh = false): Promise<string> {
+        const existing = this.pending.get(contentBinding);
+        if (existing && (!refresh || existing.refresh)) return existing.request;
+        if (refresh) this.cache.delete(contentBinding);
         const cached = this.cache.get(contentBinding);
         if (cached && cached.expiresAt > Date.now() + 60_000) {
             return cached.token;
         }
 
-        const existingRequest = this.pending.get(contentBinding);
-        if (existingRequest) return existingRequest;
-
-        const request = this.fetchToken(contentBinding).finally(() => {
-            this.pending.delete(contentBinding);
+        // A normal request already in flight may still return the rejected cached token.
+        const request = (async () => {
+            if (existing) {
+                await existing.request.catch(() => undefined);
+                this.cache.delete(contentBinding);
+            }
+            return this.fetchToken(contentBinding, refresh);
+        })().finally(() => {
+            if (this.pending.get(contentBinding)?.request === request) this.pending.delete(contentBinding);
         });
-        this.pending.set(contentBinding, request);
+        this.pending.set(contentBinding, { request, refresh });
         return request;
     }
 
-    private async fetchToken(contentBinding: string): Promise<string> {
+    private async fetchToken(contentBinding: string, refresh: boolean): Promise<string> {
         let data: PoTokenResponse;
         try {
             const response = await axios.post<PoTokenResponse>(
                 this.endpoint.toString(),
-                { content_binding: contentBinding },
+                { content_binding: contentBinding, ...(refresh && { bypass_cache: true }) },
                 { timeout: 30_000 }
             );
             data = response.data;

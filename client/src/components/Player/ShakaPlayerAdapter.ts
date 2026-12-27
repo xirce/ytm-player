@@ -160,16 +160,7 @@ export class MediaPlayerClass {
             .catch(error => {
                 // A newer source intentionally interrupts the previous load.
                 if (generation === this.sourceGeneration) {
-                    const shakaError = error as { category?: number; code?: number; data?: unknown[]; severity?: number };
-                    console.error(
-                        `Shaka Player load failed (code=${shakaError.code ?? 'unknown'})`,
-                        {
-                            category: shakaError.category,
-                            code: shakaError.code,
-                            data: shakaError.data,
-                            severity: shakaError.severity
-                        }
-                    );
+                    this.logPlayerError(error);
                 }
             })
             .finally(() => {
@@ -278,11 +269,31 @@ export class MediaPlayerClass {
         });
         element.addEventListener('loadedmetadata', () => this.emit('playbackMetadataLoaded'));
         element.addEventListener('playing', () => this.emit('playbackStarted'));
+        for (const event of ['waiting', 'stalled', 'ended']) {
+            element.addEventListener(event, () => {
+                const { currentTime, duration, buffered, readyState } = element;
+                console.debug(`[Shaka] ${event}`, {
+                    position: currentTime, duration, readyState,
+                    bufferedEnd: buffered.length ? buffered.end(buffered.length - 1) : 0
+                });
+            });
+        }
         element.addEventListener('ended', () => this.emit('playbackEnded'));
         element.addEventListener('volumechange', () => this.emit('playbackVolumeChanged'));
     }
 
+    private logPlayerError(error?: { category?: number; code?: number; severity?: number }): void {
+        // Shaka's error.data may include signed playback URLs.
+        const buffered = this.element?.buffered;
+        console.error('[Shaka] playback error', {
+            category: error?.category, code: error?.code, severity: error?.severity,
+            position: this.element?.currentTime, duration: this.element?.duration,
+            bufferedEnd: buffered?.length ? buffered.end(buffered.length - 1) : 0
+        });
+    }
+
     private bindShakaEvents(player: ShakaPlayerInstance): void {
+        player.addEventListener('error', event => this.logPlayerError((event as CustomEvent).detail));
         player.addEventListener('manifestparsed', () => {
             this.emit('manifestLoaded');
             this.emit('streamInitializing');
