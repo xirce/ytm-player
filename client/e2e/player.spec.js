@@ -1,27 +1,4 @@
-const { test: base, expect } = require('@playwright/test');
-const { once } = require('node:events');
-const path = require('node:path');
-const express = require('express');
-
-const test = base.extend({
-    serverURL: [async ({}, use) => {
-        const app = express();
-        app.use(express.static(path.join(__dirname, '../build')));
-        app.use('/fixtures', express.static(path.join(__dirname, 'fixtures')));
-        const server = app.listen(0, '127.0.0.1');
-        await once(server, 'listening');
-        try {
-            await use(`http://127.0.0.1:${server.address().port}`);
-        } finally {
-            server.close();
-            await once(server, 'close');
-        }
-    }, { scope: 'worker' }],
-    baseURL: async ({ serverURL }, use) => use(serverURL)
-});
-
-const desktop = { width: 1280, height: 800 };
-const mobile = { width: 390, height: 844 };
+const { test, expect, desktop, mobile } = require('./app-fixture');
 const tracks = ['Север', 'Закат', 'Прилив'].map((title, index) => {
     const color = ['#417995', '#9c5030', '#4a806f'][index];
     const cover = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">

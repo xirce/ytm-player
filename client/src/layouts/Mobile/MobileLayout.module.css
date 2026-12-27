@@ -1,0 +1,8 @@
+.container::-webkit-scrollbar-track {
+    margin-bottom: calc(148px + env(safe-area-inset-bottom));
+}
+
+.content {
+    padding: calc(20px + env(safe-area-inset-top)) 12px 32px;
+    margin-bottom: calc(148px + env(safe-area-inset-bottom));
+}

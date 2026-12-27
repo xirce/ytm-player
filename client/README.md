@@ -23,7 +23,7 @@ See the section about [running tests](https://facebook.github.io/create-react-ap
 
 Install both the root and client dependencies first. From this directory, install the pinned Chromium browser with `npx playwright install chromium`, then run `npm run test:e2e`. The command builds the client and tests it with local artwork, a silent DASH track, and mocked API responses.
 
-Playwright compares the desktop controls, mobile mini and expanded players, and both mobile queue stages with the reference screenshots. The Windows reference images live in `e2e/player.spec.js-snapshots`. Failed comparisons put the actual image and diff in `test-results`.
+Playwright compares the desktop and mobile layouts, navigation, and player states with the reference screenshots. The browser tests also check route changes, scroll position, and uninterrupted playback across viewport changes. The Windows reference images live in the `e2e/*-snapshots` directories. Failed comparisons put the actual image and diff in `test-results`.
 
 For intentional visual changes, review the diffs and run `npm run test:e2e -- --update-snapshots=changed` to update the references.
 

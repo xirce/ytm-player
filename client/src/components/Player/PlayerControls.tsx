@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useIsMobileLayout } from '../../hooks/useIsMobileLayout';
 import { MediaPlayer, type MediaPlayerClass } from './ShakaPlayerAdapter';
 import { PlaybackTimingPanel } from './PlaybackTimingPanel';
 import { DesktopPlayer } from './DesktopPlayer';
@@ -40,7 +40,7 @@ const createSilentAudio = () => {
 };
 
 const ResponsivePlayer: React.FC<{ playback: PlaybackController }> = ({ playback }) => {
-    const isMobile = useMediaQuery('(max-width:700px)');
+    const isMobile = useIsMobileLayout();
     const expanded = useAppSelector(state => state.player.isExpanded);
     const dispatch = useAppDispatch();
 

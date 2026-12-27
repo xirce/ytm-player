@@ -2,12 +2,24 @@
     display: contents;
 }
 
-.backPositioner,
-.back {
-    display: none;
+.mobileContainer {
+    display: flow-root;
+    position: relative;
+}
+
+.backPositioner {
+    position: sticky;
+    top: env(safe-area-inset-top);
+    left: 0;
+    z-index: 1001;
+    height: 0;
 }
 
 .back {
+    display: flex;
+    position: absolute;
+    top: 0;
+    left: 0;
     align-items: center;
     justify-content: center;
     width: 44px;
@@ -27,27 +39,4 @@
 .back:focus-visible {
     outline: 2px solid var(--text-light-color);
     outline-offset: 2px;
-}
-
-@media (max-width: 700px) {
-    .container {
-        display: flow-root;
-        position: relative;
-    }
-
-    .backPositioner {
-        display: block;
-        position: sticky;
-        top: env(safe-area-inset-top);
-        left: 0;
-        z-index: 1001;
-        height: 0;
-    }
-
-    .back {
-        display: flex;
-        position: absolute;
-        top: 0;
-        left: 0;
-    }
 }

@@ -1,0 +1,35 @@
+.container {
+    padding: 8px 16px;
+    background-color: var(--bg-dark-color);
+    border-bottom: 1px solid var(--bg-main-color);
+}
+
+.home {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.navigation {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.library {
+    padding: 0;
+    border: 0;
+    color: var(--text-light-color);
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
+.library:hover {
+    color: var(--text-main-color);
+}
+
+.auth {
+    display: flex;
+    justify-content: flex-end;
+}
