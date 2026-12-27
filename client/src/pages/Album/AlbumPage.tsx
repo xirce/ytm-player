@@ -1,10 +1,7 @@
-import React from "react";
-import { useParams } from "react-router-dom";
+import React from 'react';
+import { useParams } from 'react-router-dom';
 import { useGetAlbumQuery } from '../../apiClient';
-import { TrackList } from "../../components/TrackList/TrackList";
-import styles from './Album.module.css';
-import { PlaylistHeader } from "../../components/PlaylistHeader/PlaylistHeader";
-
+import { CollectionDetails } from '../../components/CollectionDetails/CollectionDetails';
 
 export const AlbumPage: React.FC = () => {
     const { id } = useParams();
@@ -28,10 +25,5 @@ export const AlbumPage: React.FC = () => {
         imageUrl: track.imageUrl || info.imageUrl
     }));
 
-    return (
-        <>
-            <PlaylistHeader info={info} />
-            <TrackList source={albumTracks} showPlayCount />
-        </>
-    );
-}
+    return <CollectionDetails info={info} tracks={albumTracks} showPlayCount />;
+};

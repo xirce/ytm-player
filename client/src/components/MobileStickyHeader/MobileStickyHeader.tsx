@@ -4,11 +4,13 @@ import styles from './MobileStickyHeader.module.css';
 export interface IMobileStickyHeaderProps {
     title: string;
     headerClassName?: string;
+    showStickyPanel?: boolean;
 }
 
 export const MobileStickyHeader: React.FC<PropsWithChildren<IMobileStickyHeaderProps>> = ({
     title,
     headerClassName,
+    showStickyPanel = true,
     children
 }) => {
     const headerRef = useRef<HTMLDivElement>(null);
@@ -45,17 +47,19 @@ export const MobileStickyHeader: React.FC<PropsWithChildren<IMobileStickyHeaderP
     return (
         <>
             <div ref={headerRef} className={headerClassName}>{children}</div>
-            <div
-                ref={panelRef}
-                className={styles.container}
-                style={{ opacity: progress }}
-                aria-label="Навигация по странице"
-                aria-hidden={progress === 0}
-            >
-                <span aria-hidden="true" />
-                <span className={styles.title}>{title}</span>
-                <span aria-hidden="true" />
-            </div>
+            {showStickyPanel && (
+                <div
+                    ref={panelRef}
+                    className={styles.container}
+                    style={{ opacity: progress }}
+                    aria-label="Навигация по странице"
+                    aria-hidden={progress === 0}
+                >
+                    <span aria-hidden="true" />
+                    <span className={styles.title}>{title}</span>
+                    <span aria-hidden="true" />
+                </div>
+            )}
         </>
     );
 };

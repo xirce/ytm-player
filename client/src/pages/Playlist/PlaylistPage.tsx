@@ -1,10 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import React, { useEffect, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import type { ITrackBase } from '../../../../shared';
 import { useGetPlaylistQuery, useLazyGetPlaylistContinuationQuery } from '../../apiClient';
-import { TrackList } from "../../components/TrackList/TrackList";
-import { PlaylistHeader } from "../../components/PlaylistHeader/PlaylistHeader";
+import { CollectionDetails } from '../../components/CollectionDetails/CollectionDetails';
 import styles from './Playlist.module.css';
-import { ITrackBase } from '../../../../shared';
 
 export const PlaylistPage: React.FC = () => {
     const { id } = useParams();
@@ -59,13 +58,11 @@ export const PlaylistPage: React.FC = () => {
     const { info } = data;
 
     return (
-        <>
-            <PlaylistHeader info={info} />
-            <TrackList source={tracks || []} />
+        <CollectionDetails info={info} tracks={tracks}>
             <div ref={loadMoreRef} className={styles.loadMore}>
                 {continuationState.isFetching && 'Загружаю ещё треки...'}
                 {continuationState.isError && 'Не удалось загрузить следующие треки'}
             </div>
-        </>
+        </CollectionDetails>
     );
-}
+};
