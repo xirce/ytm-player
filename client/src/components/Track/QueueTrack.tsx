@@ -4,25 +4,29 @@ import { RemoveFromQueueAction } from '../Actions/RemoveFromQueueAction';
 import DragIndicatorRounded from '@mui/icons-material/DragIndicatorRounded';
 import styles from './QueueTrack.module.css';
 
+export interface QueueTrackOptions {
+    dragByHandle: boolean;
+}
+
 export interface IQueueTrackProps {
     item: ITrackProps;
     itemSelected: number;
     dragHandleProps: object;
+    commonProps: QueueTrackOptions;
 }
 
 export class QueueTrack extends React.Component<IQueueTrackProps> {
     render() {
-        const { item, dragHandleProps } = this.props;
-        const isMobile = window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+        const { item, dragHandleProps, commonProps: { dragByHandle } } = this.props;
 
         return (
-            <div className={styles.container} {...(!isMobile ? dragHandleProps : {})}>
+            <div className={styles.container} {...(!dragByHandle ? dragHandleProps : {})}>
                 <div className={styles.track}>
-                    <Track {...item} playOnRowClick={isMobile} mobileDragHandle={isMobile}>
+                    <Track {...item} playOnRowClick={dragByHandle} mobileDragHandle={dragByHandle}>
                         <RemoveFromQueueAction index={item.index} />
                     </Track>
                 </div>
-                {isMobile && (
+                {dragByHandle && (
                     <div
                         {...dragHandleProps}
                         className={styles.dragHandle}

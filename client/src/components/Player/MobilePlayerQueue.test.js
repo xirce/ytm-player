@@ -3,8 +3,8 @@ import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import { MobilePlayerQueue } from './MobilePlayerQueue';
 
-jest.mock('../../pages/Queue/QueueContent', () => ({
-    QueueContent: ({ autoScrollCurrent, scrollToCurrentRequest }) => <div
+jest.mock('./MobileQueueContent', () => ({
+    MobileQueueContent: ({ autoScrollCurrent, scrollToCurrentRequest }) => <div
         data-auto-scroll-current={autoScrollCurrent}
         data-scroll-to-current={scrollToCurrentRequest}
     />

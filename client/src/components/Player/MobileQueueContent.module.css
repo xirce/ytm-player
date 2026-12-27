@@ -1,0 +1,22 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+}
+
+.list {
+    flex: 1 1 auto;
+    height: 0;
+    min-height: 0;
+    padding: 0 8px calc(12px + env(safe-area-inset-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.list::after {
+    content: '';
+    display: block;
+    height: var(--queue-scroll-tail, 0);
+}

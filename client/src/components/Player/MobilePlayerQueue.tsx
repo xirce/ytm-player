@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import { QueueContent } from '../../pages/Queue/QueueContent';
+import { MobileQueueContent } from './MobileQueueContent';
 import styles from './MobilePlayerQueue.module.css';
 
 interface MobilePlayerQueueProps {
@@ -194,8 +194,7 @@ export const MobilePlayerQueue = React.memo(forwardRef<MobilePlayerQueueHandle, 
                 {stage === 0 && <span className={styles.label}>Очередь</span>}
             </div>
             <div ref={contentRef} className={styles.content}>
-                <QueueContent
-                    embedded
+                <MobileQueueContent
                     autoScrollCurrent={stage === 1}
                     scrollToCurrentRequest={scrollToCurrentRequest}
                 />

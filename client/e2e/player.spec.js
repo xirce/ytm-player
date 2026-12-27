@@ -1,4 +1,5 @@
 const { test, expect, desktop, mobile } = require('./app-fixture');
+const { seedPlayback } = require('./playback-fixture');
 const tracks = ['Север', 'Закат', 'Прилив'].map((title, index) => {
     const color = ['#417995', '#9c5030', '#4a806f'][index];
     const cover = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
@@ -14,36 +15,8 @@ const tracks = ['Север', 'Закат', 'Прилив'].map((title, index) =
 });
 
 test.beforeEach(async ({ page }) => {
-    await page.addInitScript(tracks => {
-        localStorage.setItem('unison.player.state', JSON.stringify({
-            tracks, trackIndex: 0, repeat: false, autoplay: false, autoplaySource: null
-        }));
-        localStorage.setItem('unison.player.progress', JSON.stringify({
-            trackId: tracks[0].id, position: 12, duration: 45
-        }));
-    }, tracks);
-
-    await page.route('**/api/**', route => {
-        const url = new URL(route.request().url());
-        if (url.pathname === '/api/auth/status') {
-            return route.fulfill({ json: {
-                status: 'authenticated',
-                user: { name: 'Тестовый аккаунт', email: 'player@example.test' },
-                musicRecommendationsAvailable: true
-            } });
-        }
-        if (url.pathname === '/api/home') {
-            return route.fulfill({ json: { sections: [], continuation: null } });
-        }
-        if (url.pathname.endsWith('/playback')) {
-            return route.fulfill({ json: {
-                source: `${url.origin}/fixtures/silence.mpd`, rating: 'INDIFFERENT'
-            } });
-        }
-        if (url.pathname.endsWith('/playback-tracking')) {
-            return route.fulfill({ json: { sessionId: null } });
-        }
-        return route.fulfill({ status: 404, json: {} });
+    await seedPlayback(page, { tracks, trackIndex: 0 }, {
+        trackId: tracks[0].id, position: 12, duration: 45
     });
 });
 

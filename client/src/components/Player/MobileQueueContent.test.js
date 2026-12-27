@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
-import { QueueContent } from './QueueContent';
+import { MobileQueueContent } from './MobileQueueContent';
 
 const mockTracks = [{ id: 'first' }, { id: 'current' }, { id: 'last' }];
 let mockCurrentIndex = 1;
@@ -13,8 +13,7 @@ jest.mock('../../store', () => ({
 jest.mock('../../store/player', () => ({
     getTrackListItems: () => mockTracks.map((track, index) => ({ source: mockTracks, index, isCurrent: index === mockCurrentIndex })),
     getCurrentTrack: () => mockTracks[mockCurrentIndex],
-    getAutoplay: () => false,
-    getAutoplaySource: () => null
+    getTracks: () => mockTracks
 }));
 jest.mock('react-draggable-list', () => ({ list }) => <div>
     {list.map(item => <div key={item.index} data-current-track={item.isCurrent || undefined} />)}
@@ -31,7 +30,7 @@ test('scrolls the current track to the top after a middle-stage request', () => 
 
     try {
         mockCurrentIndex = 1;
-        act(() => { ReactDOM.render(<QueueContent embedded autoScrollCurrent scrollToCurrentRequest={1} />, root); });
+        act(() => { ReactDOM.render(<MobileQueueContent autoScrollCurrent scrollToCurrentRequest={1} />, root); });
         const list = root.querySelector('[data-player-queue-list]');
         const current = root.querySelector('[data-current-track="true"]');
         Object.defineProperty(list, 'clientHeight', { value: 200 });
