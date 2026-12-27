@@ -1,0 +1,98 @@
+.feed {
+    gap: 40px;
+}
+
+.pullIndicator {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    color: var(--text-main-color);
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 10px));
+}
+
+.pullIndicator svg {
+    width: 28px;
+    height: 28px;
+}
+
+.feed[data-pull-phase='refreshing'] .pullIndicator svg {
+    animation: refresh-spin 800ms linear infinite;
+}
+
+@keyframes refresh-spin {
+    to { transform: rotate(360deg); }
+}
+
+.sectionHeading {
+    margin-bottom: 12px;
+}
+
+.sectionHeading h2 {
+    font-size: 1.3rem;
+}
+
+.items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+}
+
+.carousel {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+.carousel::-webkit-scrollbar {
+    display: none;
+}
+
+.listenAgainGrid {
+    flex: 0 0 100%;
+    min-width: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(3, auto);
+    align-content: start;
+    gap: 6px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+.pageDots {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 0;
+}
+
+.pageDot {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-light-color);
+    cursor: pointer;
+}
+
+.pageDot::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.3;
+}
+
+.pageDot[aria-current='page']::before {
+    opacity: 1;
+}
