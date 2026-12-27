@@ -5,13 +5,15 @@ import {
     useGetArtistTracksQuery,
     useLazyGetArtistTracksContinuationQuery
 } from '../../apiClient';
-import { ITrackBase } from '../../../../shared';
-import { ArtistHeader } from '../../components/ArtistHeader/ArtistHeader';
+import type { ITrackBase } from '../../../../shared';
 import { TrackList } from '../../components/TrackList/TrackList';
-import styles from '../Playlist/Playlist.module.css';
+import { useIsMobileLayout } from '../../hooks/useIsMobileLayout';
+import { ArtistHeader } from './ArtistHeader';
+import styles from '../../components/TrackList/TrackListContinuation.module.css';
 
 export const ArtistTracksPage: React.FC = React.memo(() => {
     const { id = '' } = useParams();
+    const isMobile = useIsMobileLayout();
     const artist = useGetArtistQuery(id);
     const firstPage = useGetArtistTracksQuery(id);
     const [loadContinuation, continuationState] = useLazyGetArtistTracksContinuationQuery();
@@ -54,7 +56,7 @@ export const ArtistTracksPage: React.FC = React.memo(() => {
 
     return (
         <main>
-            <ArtistHeader info={artist.data.info} />
+            <ArtistHeader info={artist.data.info} isMobile={isMobile} />
             <TrackList title="Все треки" source={tracks} showPlayCount />
             <div ref={loadMoreRef} className={styles.loadMore}>
                 {continuationState.isFetching && 'Загружаем ещё треки...'}

@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import type { ITrackBase } from '../../../../shared';
 import { useGetPlaylistQuery, useLazyGetPlaylistContinuationQuery } from '../../apiClient';
 import { CollectionDetails } from '../../components/CollectionDetails/CollectionDetails';
-import styles from './Playlist.module.css';
+import styles from '../../components/TrackList/TrackListContinuation.module.css';
 
 export const PlaylistPage: React.FC = () => {
     const { id } = useParams();

@@ -1,14 +1,15 @@
-import React from "react";
-import { useParams } from "react-router-dom";
+import React from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { useGetArtistQuery, useGetArtistTracksQuery } from '../../apiClient';
 import { TrackList } from '../../components/TrackList/TrackList';
-import { PlaylistItem } from "../../components/PlaylistItem/PlaylistItem";
-import { ArtistHeader } from "../../components/ArtistHeader/ArtistHeader";
+import { useIsMobileLayout } from '../../hooks/useIsMobileLayout';
+import { ArtistHeader } from './ArtistHeader';
+import { ArtistDiscography } from './ArtistDiscography';
 import styles from './Artist.module.css';
-import { Link } from 'react-router-dom';
 
 export const ArtistPage: React.FC = () => {
     const { id } = useParams();
+    const isMobile = useIsMobileLayout();
     const { isLoading, data } = useGetArtistQuery(id as string);
     const allTracks = useGetArtistTracksQuery(id as string);
 
@@ -25,29 +26,14 @@ export const ArtistPage: React.FC = () => {
 
     return (
         <>
-            <ArtistHeader info={data.info} />
+            <ArtistHeader info={data.info} isMobile={isMobile} />
             <div className={styles.tracks}>
                 <TrackList title='Треки' source={topSongs} showPlayCount />
                 <div>
                     <Link to={to}>Показать всё</Link>
                 </div>
             </div>
-            <h2>Альбомы</h2>
-            <div className={styles.albums}>
-                {data.albums.map(album => (
-                    <PlaylistItem info={album} key={album.id} />
-                ))}
-            </div>
-            {data.singles.length > 0 && (
-                <>
-                    <h2>Синглы и EP</h2>
-                    <div className={styles.albums}>
-                        {data.singles.map(single => (
-                            <PlaylistItem info={single} key={single.id} />
-                        ))}
-                    </div>
-                </>
-            )}
+            <ArtistDiscography albums={data.albums} singles={data.singles} isMobile={isMobile} />
         </>
     );
-}
+};
