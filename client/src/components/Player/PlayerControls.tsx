@@ -1,12 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useIsMobileLayout } from '../../hooks/useIsMobileLayout';
+import { AsyncView } from '../AsyncView/AsyncView';
 import { MediaPlayer, type MediaPlayerClass } from './ShakaPlayerAdapter';
 import { PlaybackTimingPanel } from './PlaybackTimingPanel';
-import { DesktopPlayer } from './DesktopPlayer';
-import { MobilePlayer } from './MobilePlayer';
 import { usePlaybackController, type PlaybackController } from './usePlaybackController';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { getIsPlaying, playerSlice } from '../../store/player';
+import { loadPlayerVolume } from '../../utils/playerPersistence';
+
+const DesktopPlayer = lazy(() => import(/* webpackChunkName: "desktop-player" */ './DesktopPlayer')
+    .then(({ DesktopPlayer }) => ({ default: DesktopPlayer })));
+const MobilePlayer = lazy(() => import(/* webpackChunkName: "mobile-player" */ './MobilePlayer')
+    .then(({ MobilePlayer }) => ({ default: MobilePlayer })));
 
 type NavigatorWithAudioSession = Navigator & {
     audioSession?: {
@@ -41,14 +47,24 @@ const createSilentAudio = () => {
 
 const ResponsivePlayer: React.FC<{ playback: PlaybackController }> = ({ playback }) => {
     const isMobile = useIsMobileLayout();
+    const { pathname, search } = useLocation();
     const expanded = useAppSelector(state => state.player.isExpanded);
     const dispatch = useAppDispatch();
+
+    useEffect(() => {
+        dispatch(playerSlice.actions.setPlayerExpanded(false));
+    }, [pathname, search, dispatch]);
 
     useEffect(() => {
         if (!isMobile && expanded) dispatch(playerSlice.actions.setPlayerExpanded(false));
     }, [isMobile, expanded, dispatch]);
 
-    return isMobile ? <MobilePlayer playback={playback} /> : <DesktopPlayer playback={playback} />;
+    const View = isMobile ? MobilePlayer : DesktopPlayer;
+    return (
+        <AsyncView key={isMobile ? 'mobile' : 'desktop'}>
+            <View playback={playback} />
+        </AsyncView>
+    );
 };
 
 interface PlayerPlaybackProps {
@@ -109,9 +125,14 @@ export const PlayerControls: React.FC = React.memo(() => {
 
     useEffect(() => {
         if (!firstAudioRef.current || !secondAudioRef.current) return;
+        const volume = loadPlayerVolume();
         const createdPlayers = [firstAudioRef.current, secondAudioRef.current].map(element => {
             const player = MediaPlayer().create();
             player.initialize(element, undefined, false);
+            if (volume) {
+                player.setVolume(volume.volume);
+                player.setMute(volume.muted);
+            }
             return player;
         });
         setPlayers(createdPlayers);

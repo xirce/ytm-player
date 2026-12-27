@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import { Routes, Route, BrowserRouter, Navigate } from 'react-router-dom';
 import { Provider } from "react-redux";
 import { PlaylistPage } from './pages/Playlist/PlaylistPage';
@@ -7,7 +7,7 @@ import { ProgressBar } from "./components/ProgressBar/ProgressBar";
 import { AlbumPage } from './pages/Album/AlbumPage';
 import { ArtistPage } from './pages/Artist/ArtistPage';
 import { ArtistTracksPage } from './pages/Artist/ArtistTracksPage';
-import { QueuePage } from "./pages/Queue/QueuePage";
+import { AsyncView } from './components/AsyncView/AsyncView';
 import { FilteredSearchPage } from './pages/Search/FilteredSearchPage';
 import { HomePage } from './pages/Home/HomePage';
 import { HistoryPage } from './pages/History/HistoryPage';
@@ -17,6 +17,9 @@ import { SearchLayout } from './pages/Search/SearchLayout';
 import { BackNavigationLayout } from './layouts/BackNavigation/BackNavigationLayout';
 import { store } from "./store";
 import './App.css';
+
+const QueuePage = lazy(() => import(/* webpackChunkName: "queue-page" */ './pages/Queue/QueuePage')
+    .then(({ QueuePage }) => ({ default: QueuePage })));
 
 export const App: React.FC = () => {
     return (
@@ -38,7 +41,11 @@ export const App: React.FC = () => {
                             <Route path="artist/:id" element={<ArtistPage />} />
                             <Route path="artist/:id/tracks" element={<ArtistTracksPage />} />
                         </Route>
-                        <Route path="queue" element={<QueuePage />} />
+                        <Route path="queue" element={
+                            <AsyncView pending={<p role='status'>Загружаем очередь...</p>}>
+                                <QueuePage />
+                            </AsyncView>
+                        } />
                         <Route path='*' element={<Navigate to="/" replace />} />
                     </Route>
                 </Routes>

@@ -1,14 +1,17 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { lazy, useLayoutEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { AsyncView } from '../../components/AsyncView/AsyncView';
 import { PlayerWrapper } from '../../components/Player/PlayerWrapper';
 import { useIsMobileLayout } from '../../hooks/useIsMobileLayout';
-import { DesktopHeader } from '../Desktop/DesktopHeader';
 import { MobileHeader } from '../Mobile/MobileHeader';
 import { MobileNavigation } from '../Mobile/MobileNavigation';
 import desktopStyles from '../Desktop/DesktopLayout.module.css';
 import mobileStyles from '../Mobile/MobileLayout.module.css';
 import styles from './Layout.module.css';
 import { ScrollContainerContext } from './ScrollContainerContext';
+
+const DesktopHeader = lazy(() => import(/* webpackChunkName: "desktop-header" */ '../Desktop/DesktopHeader')
+    .then(({ DesktopHeader }) => ({ default: DesktopHeader })));
 
 export const Layout: React.FC = () => {
     const isMobile = useIsMobileLayout();
@@ -28,7 +31,11 @@ export const Layout: React.FC = () => {
     return (
         <ScrollContainerContext.Provider value={scrollContainerRef}>
             <div className={styles.iosStatusBarBlurGuard} aria-hidden='true' />
-            {isMobile ? <MobileNavigation /> : <DesktopHeader />}
+            {isMobile ? <MobileNavigation /> : (
+                <AsyncView pending={<div className={desktopStyles.headerPlaceholder} aria-hidden='true' />}>
+                    <DesktopHeader />
+                </AsyncView>
+            )}
             <div
                 className={`${styles.container} ${viewportStyles.container}${showMobileHeader ? ` ${mobileStyles.withHeader}` : ''}`}
                 ref={scrollContainerRef}

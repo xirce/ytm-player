@@ -171,9 +171,8 @@ export const MobilePlayer: React.FC<{ playback: PlaybackController }> = ({ playb
     }, [visible, setExpanded]);
 
     useEffect(() => {
-        setExpanded(false);
         setQueueStage(0);
-    }, [pathname, search, setExpanded]);
+    }, [pathname, search]);
 
     useEffect(() => {
         if (!expanded) setQueueStage(0);

@@ -1,5 +1,6 @@
 const { test, expect, desktop, mobile } = require('./app-fixture');
 const { seedPlayback } = require('./playback-fixture');
+const mobilePlayerChunk = /\/static\/js\/mobile-player\..+\.chunk\.js$/;
 const tracks = ['Север', 'Закат', 'Прилив'].map((title, index) => {
     const color = ['#417995', '#9c5030', '#4a806f'][index];
     const cover = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
@@ -35,7 +36,9 @@ test('desktop player and queue link', async ({ page }) => {
     await page.goto('/');
     await expect(panel(page).getByText('0:12')).toBeVisible();
     await expect(page.locator('footer')).toHaveScreenshot('desktop-player.png');
+    const queueChunk = page.waitForRequest(/\/static\/js\/queue-page\..+\.chunk\.js$/);
     await panel(page).getByRole('button', { name: 'Очередь' }).click();
+    await queueChunk;
     await expect(page).toHaveURL(/\/queue$/);
     await expect(page.locator('[data-player-queue-list]').getByText(tracks[1].title)).toBeVisible();
 });
@@ -65,7 +68,13 @@ test('mobile mini player, full player and queue', async ({ page }) => {
     await expect(page).toHaveScreenshot('mobile-full-queue.png');
 });
 
-test('playback and progress survive both viewport changes', async ({ page }) => {
+test('playback continues while the other viewport loads its player', async ({ page }) => {
+    let releaseMobilePlayer;
+    const pending = new Promise(resolve => { releaseMobilePlayer = resolve; });
+    await page.route(mobilePlayerChunk, async route => {
+        await pending;
+        await route.continue();
+    });
     await page.setViewportSize(desktop);
     await page.goto('/');
     const audio = mainAudio(page);
@@ -74,7 +83,18 @@ test('playback and progress survive both viewport changes', async ({ page }) => 
     await panel(page).getByRole('button', { name: 'Воспроизвести' }).click();
     await expect.poll(() => audio.evaluate(element => element.currentTime)).toBeGreaterThan(12);
 
-    await page.setViewportSize(mobile);
+    const loading = page.waitForRequest(mobilePlayerChunk);
+    const beforeResize = await audio.evaluate(element => element.currentTime);
+    try {
+        await page.setViewportSize(mobile);
+        await loading;
+        await expect(sheet(page)).toHaveCount(0);
+        await expect(audio).toHaveJSProperty('paused', false);
+        await expect.poll(() => audio.evaluate(element => element.currentTime)).toBeGreaterThan(beforeResize + 0.25);
+        expect(await audio.evaluate((element, original) => element === original, originalAudio)).toBe(true);
+    } finally {
+        releaseMobilePlayer();
+    }
     await expect(sheet(page)).toHaveAttribute('data-player-state', 'closed');
     await openPlayer(page);
     await expect(panel(page).getByRole('button', { name: 'Пауза' })).toBeVisible();

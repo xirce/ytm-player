@@ -1,3 +1,9 @@
+.headerPlaceholder {
+    height: 78px;
+    background-color: var(--bg-dark-color);
+    border-bottom: 1px solid var(--bg-main-color);
+}
+
 .container::-webkit-scrollbar-track {
     margin-bottom: 166px;
 }
