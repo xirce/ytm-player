@@ -6,6 +6,7 @@ import { existsSync } from 'fs';
 import path from 'path';
 import trackRouter from './routers/trackRouter';
 import searchRouter from './routers/searchRouter';
+import podcastRouter from './routers/podcastRouter';
 import playlistRouter from './routers/playlistRouter';
 import albumRouter from './routers/albumRouter';
 import artistRouter from './routers/artistRouter';
@@ -61,6 +62,7 @@ app.use(morgan('[:date[iso]] :method :url :status :res[content-length] - :respon
 
 app.use('/api/tracks', trackRouter);
 app.use('/api/search', searchRouter);
+app.use('/api/podcasts', podcastRouter);
 app.use('/api/playlists', playlistRouter);
 app.use('/api/albums', albumRouter);
 app.use('/api/artists', artistRouter);

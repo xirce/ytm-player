@@ -35,6 +35,44 @@ export interface ITrackBase extends IHaveRadio {
     imageUrls?: IImageUrls;
     duration: number | null;
     playCount?: number | null;
+    kind?: 'podcast';
+}
+
+export interface IPodcastEpisode extends ITrackBase {
+    kind: 'podcast';
+}
+
+export interface IPodcastShow {
+    id: string;
+    title: string;
+    author: string;
+    imageUrl: string;
+}
+
+export interface IPodcastSearch {
+    shows: IPodcastShow[];
+    episodes: IPodcastEpisode[];
+}
+
+export interface IPodcastEpisodesPage {
+    episodes: IPodcastEpisode[];
+    continuation: string | null;
+}
+
+export interface IPodcastDetails extends IPodcastEpisodesPage {
+    show: IPodcastShow;
+}
+
+export interface IPodcastChapter {
+    title: string;
+    start: number;
+}
+
+export interface IPodcastProgress {
+    episode: IPodcastEpisode;
+    position: number;
+    completed: boolean;
+    sampledAt: number;
 }
 
 export interface IPlaylistInfo extends IHaveRadio {
@@ -177,7 +215,7 @@ export type AppAuthState =
     | { status: 'anonymous' }
     | {
         status: 'authenticated';
-        user: { email: string; name: string; pictureUrl?: string };
+        user: { id: string; email: string; name: string; pictureUrl?: string };
         musicConnection: 'not_connected' | 'connected' | 'error';
         musicRecommendationsAvailable: boolean;
     };

@@ -36,18 +36,21 @@ export interface ITrackProps {
     playOnRowClick?: boolean;
     mobileDragHandle?: boolean;
     playWithRadioQueue?: boolean;
+    resumePosition?: number;
 }
 
 export const Track: React.FC<ITrackProps> = React.memo(({
     source, index, isPlaying, isCurrent, showPlayCount = false, showDuration = true,
     compactPlayCount = false, coverCard = false, playOnRowClick = false,
-    mobileDragHandle = false, playWithRadioQueue = false, children
+    mobileDragHandle = false, playWithRadioQueue = false, resumePosition, children
 }) => {
     const { setTracks, setTrackIndex, setIsPlaying, setPlayerExpanded, appendLeftTracks, appendTracks, updateTrackMetadata } = useAppAction();
     const [getRadio] = useLazyGetRadioQuery();
     const isMobile = useMediaQuery('(max-width:700px)');
     const { pressed, touchHandlers } = useTouchPress();
     const info = source[index];
+    const isPodcast = info.kind === 'podcast';
+    const Artwork = isPodcast ? 'button' : 'div';
     const displayedTrack = useAppSelector(getDisplayedTrack);
     const playerIsPlaying = useAppSelector(getIsPlaying);
     const resolvedIsCurrent = isCurrent ?? displayedTrack?.id === info.id;
@@ -98,11 +101,16 @@ export const Track: React.FC<ITrackProps> = React.memo(({
             onClick={handleRowClick}
             {...touchHandlers}
         >
-            <div className={styles.imageContainer} onClick={event => {
-                event.stopPropagation();
-                playTrack();
-            }}>
-                <img className={styles.image} src={imageUrl} alt={info.title} loading={coverCard ? 'lazy' : undefined} referrerPolicy="no-referrer" />
+            <Artwork
+                className={styles.imageContainer}
+                type={isPodcast ? 'button' : undefined}
+                aria-label={isPodcast ? (resolvedIsPlaying ? 'Пауза: ' : 'Воспроизвести: ') + info.title : undefined}
+                onClick={event => {
+                    event.stopPropagation();
+                    playTrack();
+                }}
+            >
+                {imageUrl && <img className={styles.image} src={imageUrl} alt={info.title} loading={coverCard ? 'lazy' : undefined} referrerPolicy="no-referrer" />}
                 {resolvedIsPlaying && <VolumeUpRounded className={styles.nowPlayingIcon} fontSize='large' />}
                 {info.id
                     ? resolvedIsPlaying
@@ -112,7 +120,7 @@ export const Track: React.FC<ITrackProps> = React.memo(({
                             fontSize='large'
                         />
                     : <ErrorOutlineRounded className={styles.playBtn} fontSize='large' />}
-            </div>
+            </Artwork>
             <div className={styles.title}>
                 <span className={styles.trackTitle}>
                     {!isMobile && info.album?.id
@@ -134,14 +142,14 @@ export const Track: React.FC<ITrackProps> = React.memo(({
                         : formatPlayCount(info.playCount)}
                 </span>
             )}
-            {showDuration && info.duration != null && (
-                <span className={styles.duration}>
-                    {formatSeconds(info.duration)}
+            {showDuration && (resumePosition != null || info.duration != null) && (
+                <span className={styles.duration} title={resumePosition != null ? 'Позиция прослушивания' : undefined}>
+                    {formatSeconds(resumePosition ?? info.duration ?? 0)}
                 </span>
             )}
             <div className={styles.actionsBtn}>
                 <ActionsControl>
-                    <PlayRadioAction source={info} />
+                    {!isPodcast && <PlayRadioAction source={info} />}
                     <MenuItem onClick={handlePlayNext}>
                         <ListItemIcon>
                             <PlaylistPlayRounded fontSize='small' />

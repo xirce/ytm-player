@@ -11,6 +11,11 @@ import {
     IPlaylistInfo,
     ITrackBase,
     IAlbumInfo,
+    IPodcastChapter,
+    IPodcastDetails,
+    IPodcastEpisodesPage,
+    IPodcastProgress,
+    IPodcastSearch,
     IHomeFeed,
     IHomeSectionPage,
     AppAuthState,
@@ -108,6 +113,23 @@ const api = createApi({
         }),
         getRadio: build.query<ITrackBase[], string>({
             query: (id: string) => ({ url: `/radios/${id}`, method: 'GET' })
+        }),
+        searchPodcasts: build.query<IPodcastSearch, string>({
+            query: query => ({ url: '/search/podcasts', method: 'GET', params: { q: query } })
+        }),
+        getPodcast: build.query<IPodcastDetails, string>({
+            query: id => ({ url: '/podcasts/shows/' + encodeURIComponent(id), method: 'GET' })
+        }),
+        getPodcastContinuation: build.query<IPodcastEpisodesPage, { id: string; continuation: string }>({
+            query: ({ id, continuation }) => ({
+                url: '/podcasts/shows/' + encodeURIComponent(id) + '/continuation', method: 'GET', params: { continuation }
+            })
+        }),
+        getPodcastChapters: build.query<IPodcastChapter[], string>({
+            query: id => ({ url: '/podcasts/episodes/' + encodeURIComponent(id) + '/chapters', method: 'GET' })
+        }),
+        listPodcastProgress: build.query<IPodcastProgress[], string>({
+            query: account => ({ url: '/podcasts/progress', method: 'GET', params: { account }, requiresAuth: true })
         }),
         getArtist: build.query<IArtist, string>({
             query: (id: string) => ({ url: `/artists/${id}`, method: 'GET' })
@@ -207,6 +229,11 @@ export const {
     useUpdatePlaybackTrackingMutation,
     useSetTrackRatingMutation,
     useSearchQuery,
+    useSearchPodcastsQuery,
+    useGetPodcastQuery,
+    useLazyGetPodcastContinuationQuery,
+    useGetPodcastChaptersQuery,
+    useListPodcastProgressQuery,
     useGetSearchSuggestionsQuery,
     useLazyGetRadioQuery,
     useGetArtistQuery,

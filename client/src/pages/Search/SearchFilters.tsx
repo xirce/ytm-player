@@ -6,12 +6,13 @@ const filters = [
     { type: 'tracks', label: 'Треки' },
     { type: 'albums', label: 'Альбомы' },
     { type: 'artists', label: 'Артисты' },
-    { type: 'playlists', label: 'Плейлисты' }
+    { type: 'playlists', label: 'Плейлисты' },
+    { type: 'podcasts', label: 'Подкасты' }
 ];
 
 export const SearchFilters: React.FC<{ className: string }> = ({ className }) => {
     const [params] = useSearchParams();
-    const query = params.get('q') ?? '';
+    const query = encodeURIComponent(params.get('q') ?? '');
     const getPath = (type: string) => `/search${type ? `/${type}` : ''}?q=${query}`;
 
     return (

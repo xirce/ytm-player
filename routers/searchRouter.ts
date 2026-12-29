@@ -36,6 +36,10 @@ router.get('/playlists', asyncHandler(async (req, res) => {
     res.json(playlists.map(mapToPlaylistInfo));
 }));
 
+router.get('/podcasts', asyncHandler(async (req, res) => {
+    res.json(await ytmusic.searchPodcasts(getRequiredQuery(req, 'q')));
+}));
+
 router.get('/suggestions', asyncHandler(async (req, res) => {
     res.json(await ytmusic.getSearchSuggestions(getRequiredQuery(req, 'q')));
 }));

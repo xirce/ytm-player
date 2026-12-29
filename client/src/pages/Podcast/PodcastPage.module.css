@@ -1,0 +1,58 @@
+.header {
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 3vw, 28px);
+    margin: 16px 0 24px;
+}
+
+.header img {
+    width: clamp(84px, 22vw, 180px);
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: clamp(20px, 4vw, 36px);
+    overflow-wrap: anywhere;
+}
+
+.header p {
+    margin: 6px 0 0;
+    color: var(--text-main-color);
+}
+
+.loadMore {
+    gap: 6px;
+    min-height: 44px;
+    margin: 16px auto 0;
+    padding: 0 14px;
+    border: 1px solid var(--bg-main-color);
+    border-radius: 6px;
+    background: var(--bg-dark-color);
+    color: var(--text-light-color);
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.loadMore:active:not(:disabled) {
+    background: var(--bg-main-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .loadMore:hover:not(:disabled) {
+        background: var(--bg-main-color);
+    }
+}
+
+.loadMore:focus-visible {
+    outline: 2px solid var(--text-light-color);
+    outline-offset: 2px;
+}
+
+.loadMore:disabled {
+    color: var(--text-main-color);
+    cursor: default;
+}

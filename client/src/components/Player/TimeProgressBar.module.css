@@ -14,3 +14,24 @@
     background: var(--text-light-color);
     transition: width 0.2s linear;
 }
+
+.time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.elapsed {
+    display: grid;
+}
+
+.elapsed > .time,
+.elapsed::before {
+    grid-area: 1 / 1;
+}
+
+.elapsed::before {
+    content: attr(data-duration);
+    visibility: hidden;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}

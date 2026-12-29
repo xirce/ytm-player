@@ -8,6 +8,7 @@ import { useStartPlaybackTrackingMutation, useUpdatePlaybackTrackingMutation } f
 jest.mock('../../store', () => ({ useAppAction: () => ({}), useAppSelector: jest.fn() }));
 jest.mock('../../apiClient', () => ({
     useGetTrackPlaybackQuery: id => typeof id === 'string' ? { currentData: { source: id } } : {},
+    useGetYouTubeAuthStatusQuery: () => ({}),
     useLazyGetRadioQuery: () => [],
     useStartPlaybackTrackingMutation: jest.fn(),
     useUpdatePlaybackTrackingMutation: jest.fn()

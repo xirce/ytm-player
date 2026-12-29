@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
+import type { IPodcastProgress } from '../shared';
 
 export interface AppUser {
     id: string;
@@ -33,6 +34,8 @@ const mapUser = (row: Record<string, unknown>): AppUser => ({
     name: String(row.name),
     pictureUrl: row.picture_url ? String(row.picture_url) : undefined
 });
+
+const podcastProgressFields = 'episode, position, completed, sampled_at AS "sampledAt"';
 
 export const database = {
     async initialize(): Promise<void> {
@@ -70,6 +73,17 @@ export const database = {
                 validated_at timestamptz NOT NULL,
                 updated_at timestamptz NOT NULL DEFAULT now()
             );
+            CREATE TABLE IF NOT EXISTS podcast_progress (
+                user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+                episode_id text NOT NULL,
+                episode jsonb NOT NULL,
+                position double precision NOT NULL CHECK (position >= 0),
+                completed boolean NOT NULL,
+                sampled_at double precision NOT NULL,
+                PRIMARY KEY (user_id, episode_id)
+            );
+            CREATE INDEX IF NOT EXISTS podcast_progress_recent_idx
+                ON podcast_progress (user_id, sampled_at DESC);
         `);
         await databasePool.query('DELETE FROM app_sessions WHERE expires_at <= now()');
         await databasePool.query('DELETE FROM oauth_states WHERE expires_at <= now()');
@@ -77,6 +91,33 @@ export const database = {
 
     async ping(): Promise<void> {
         await getPool().query('SELECT 1');
+    },
+
+    async getPodcastProgress(userId: string, episodeId: string): Promise<IPodcastProgress | null> {
+        const result = await getPool().query<IPodcastProgress>(
+            'SELECT ' + podcastProgressFields + ' FROM podcast_progress WHERE user_id = $1 AND episode_id = $2',
+            [userId, episodeId]
+        );
+        return result.rows[0] ?? null;
+    },
+
+    async listPodcastProgress(userId: string): Promise<IPodcastProgress[]> {
+        const result = await getPool().query<IPodcastProgress>(
+            'SELECT ' + podcastProgressFields + ' FROM podcast_progress WHERE user_id = $1 ORDER BY sampled_at DESC LIMIT 100',
+            [userId]
+        );
+        return result.rows;
+    },
+
+    async savePodcastProgress(userId: string, progress: IPodcastProgress): Promise<void> {
+        await getPool().query(
+            'INSERT INTO podcast_progress (user_id, episode_id, episode, position, completed, sampled_at) ' +
+            'VALUES ($1, $2, $3, $4, $5, $6) ' +
+            'ON CONFLICT (user_id, episode_id) DO UPDATE SET episode = EXCLUDED.episode, position = EXCLUDED.position, ' +
+            'completed = EXCLUDED.completed, sampled_at = EXCLUDED.sampled_at ' +
+            'WHERE podcast_progress.sampled_at < EXCLUDED.sampled_at',
+            [userId, progress.episode.id, progress.episode, progress.position, progress.completed, progress.sampledAt]
+        );
     },
 
     async close(): Promise<void> {

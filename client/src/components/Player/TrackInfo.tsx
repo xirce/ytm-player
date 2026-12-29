@@ -48,7 +48,7 @@ export const TrackInfo: React.FC<ITrackInfoProps> = React.memo(({ source, expand
                     </span>
                     <span className={styles.artist}>
                         {source
-                            ? expanded ? <ArtistLink info={source.artist} /> : source.artist.name
+                            ? expanded && source.kind !== 'podcast' ? <ArtistLink info={source.artist} /> : source.artist.name
                             : 'Артист'}
                     </span>
                 </Stack>

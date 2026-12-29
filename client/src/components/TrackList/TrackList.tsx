@@ -9,9 +9,10 @@ export interface ITrackListProps {
     title?: string;
     source: ITrackBase[];
     showPlayCount?: boolean;
+    resumePositions?: ReadonlyMap<string, number>;
 }
 
-export const TrackList: React.FC<ITrackListProps> = React.memo(({ title, source, showPlayCount = false }) => {
+export const TrackList: React.FC<ITrackListProps> = React.memo(({ title, source, showPlayCount = false, resumePositions }) => {
     const currentTrack = useAppSelector(getDisplayedTrack);
     const isPlaying = useAppSelector(getIsPlaying);
 
@@ -28,6 +29,8 @@ export const TrackList: React.FC<ITrackListProps> = React.memo(({ title, source,
                     isCurrent={isCurrent}
                     isPlaying={isCurrent && isPlaying}
                     showPlayCount={showPlayCount}
+                    playOnRowClick={info.kind === 'podcast'}
+                    resumePosition={resumePositions?.get(info.id)}
                 />
             }
             }

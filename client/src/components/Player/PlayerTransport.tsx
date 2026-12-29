@@ -6,6 +6,7 @@ import {
     SkipNextRounded, SkipPreviousRounded
 } from '@mui/icons-material';
 import { TimeProgressBar } from './TimeProgressBar';
+import { PodcastChapters } from './PodcastChapters';
 import type { PlaybackController } from './usePlaybackController';
 import styles from './PlayerControls.module.css';
 
@@ -43,10 +44,13 @@ export const MiniPlayerTransport: React.FC<TransportProps> = ({ playback }) => (
 
 export const PlayerTransport: React.FC<TransportProps> = ({ playback }) => (
     <Stack className={styles.trackControlStack}>
-        <Grid className={styles.transportControls} data-player-transport container justifyContent='center' alignItems='center' gap={2} marginBottom={1}>
-            <button className={`${styles.iconBtn} ${styles.mobileSecondaryControl}`} onClick={playback.shuffle}>
-                <ShuffleRounded />
-            </button>
+        <Grid className={styles.transportControls} data-player-transport container justifyContent='center' alignItems='center'
+            gap={playback.displayedTrack?.kind === 'podcast' ? 1 : 2} marginBottom={1}>
+            {playback.displayedTrack?.kind === 'podcast'
+                ? <PodcastChapters key={playback.displayedTrack.id} episodeId={playback.displayedTrack.id} playback={playback} />
+                : <button className={`${styles.iconBtn} ${styles.mobileSecondaryControl}`} onClick={playback.shuffle}>
+                    <ShuffleRounded />
+                </button>}
             <button className={styles.iconBtn} onClick={playback.previous}>
                 <SkipPreviousRounded fontSize='large' />
             </button>

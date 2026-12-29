@@ -12,6 +12,7 @@ import {
 } from '../../apiClient';
 import type { IPlaybackTrackingStart, IWatchTimeSegment } from '../../../../shared';
 import { loadPlayerProgress, savePlayerProgress } from '../../utils/playerPersistence';
+import { usePodcastProgress } from './usePodcastProgress';
 import {
     completePlaybackMeasurement,
     ensurePlaybackMeasurement,
@@ -124,6 +125,7 @@ export const usePlaybackController = ({
     const repeatRef = useDependentRef(repeat);
     const initializedPlayersRef = useRef(new WeakSet<MediaPlayerClass>());
     const playerTrackIdsRef = useRef(new WeakMap<MediaPlayerClass, string>());
+    const podcastPlayersRef = useRef(new WeakSet<MediaPlayerClass>());
     const completedTransitionPlayersRef = useRef(new WeakSet<MediaPlayerClass>());
     const playbackTelemetryRef = useRef(new WeakMap<MediaPlayerClass, PlaybackTelemetry>());
     const restoredProgressPlayersRef = useRef(new WeakSet<MediaPlayerClass>());
@@ -135,11 +137,16 @@ export const usePlaybackController = ({
         masterVolume: 1
     });
     const dualPlayerCrossfadeRef = useRef(supportsDualPlayerCrossfade());
+    const isPodcast = currentTrack?.kind === 'podcast';
+    const podcastProgress = usePodcastProgress(currentTrack, player);
+    const podcastProgressRef = useDependentRef(podcastProgress);
     // `data` keeps the previous argument's result while a new request is loading.
     // Attaching it would restart the old track and incorrectly associate its URL
     // with the newly selected track. `currentData` is scoped to the current ID.
     const { currentData: trackPlayback, isFetching } = useGetTrackPlaybackQuery(currentTrack?.id ?? skipToken);
-    const { currentData: nextTrackPlayback } = useGetTrackPlaybackQuery(nextTrack?.id ?? skipToken);
+    const { currentData: nextTrackPlayback } = useGetTrackPlaybackQuery(
+        nextTrack?.kind === 'podcast' ? skipToken : nextTrack?.id ?? skipToken
+    );
     const [startPlaybackTracking] = useStartPlaybackTrackingMutation();
     const [updatePlaybackTracking] = useUpdatePlaybackTrackingMutation();
     const [loadRadio] = useLazyGetRadioQuery();
@@ -155,7 +162,7 @@ export const usePlaybackController = ({
             requestedRadioSeedsRef.current.clear();
             return;
         }
-        if (!isPlaying || !tracks.length || tracks.length - trackIndex > 2) return;
+        if (isPodcast || !isPlaying || !tracks.length || tracks.length - trackIndex > 2) return;
 
         const seed = tracks[tracks.length - 1];
         if (!seed?.radioId || requestedRadioSeedsRef.current.has(seed.id)) return;
@@ -164,7 +171,8 @@ export const usePlaybackController = ({
         void loadRadio(seed.radioId)
             .unwrap()
             .then(radioTracks => {
-                if (!autoplayRef.current) {
+                if (!autoplayRef.current || !tracksRef.current.some(track => track.id === seed.id)) {
+                    requestedRadioSeedsRef.current.delete(seed.id);
                     autoplayWaitingRef.current = false;
                     return;
                 }
@@ -181,39 +189,54 @@ export const usePlaybackController = ({
                 });
             })
             .catch(() => requestedRadioSeedsRef.current.delete(seed.id));
-    }, [autoplay, isPlaying, tracks, trackIndex, loadRadio, appendTracks, setAutoplaySource, tracksRef, skipNext]);
+    }, [autoplay, isPodcast, isPlaying, tracks, trackIndex, loadRadio, appendTracks, setAutoplaySource, tracksRef, skipNext]);
 
 
     // Обновление источника при получении манифеста
     useEffect(() => {
-        if (trackPlayback) {
-            if (currentTrack?.id && playerTrackIdsRef.current.get(player) === currentTrack.id) return;
+        if (isPodcast && crossfadeRef.current.active) {
+            crossfadeRef.current.active = false;
+            standbyPlayer.pause();
+            standbyPlayer.seek(0);
+            player.setVolume(crossfadeRef.current.masterVolume);
+            standbyPlayer.setVolume(crossfadeRef.current.masterVolume);
+            setDisplayTrackIndex(null);
+        }
+        if (trackPlayback && podcastProgress.ready) {
+            if (currentTrack?.id && playerTrackIdsRef.current.get(player) === currentTrack.id
+                && podcastPlayersRef.current.has(player) === isPodcast) return;
             initializedPlayersRef.current.delete(player);
             restoredProgressPlayersRef.current.delete(player);
+            completedTransitionPlayersRef.current.delete(player);
+            if (isPodcast) podcastPlayersRef.current.add(player);
+            else podcastPlayersRef.current.delete(player);
             if (currentTrack?.id) playerTrackIdsRef.current.set(player, currentTrack.id);
             markPlaybackStage(currentTrack?.id, 'manifestReady');
             markPlaybackStage(currentTrack?.id, 'sourceAttached');
             player.attachSource(trackPlayback.source);
         }
-    }, [trackPlayback, player, currentTrack?.id]);
+    }, [trackPlayback, player, standbyPlayer, currentTrack?.id, isPodcast, podcastProgress.ready, setDisplayTrackIndex]);
 
     // Резервный плеер заранее загружает манифест и начальный буфер следующего трека.
     useEffect(() => {
         if (!nextTrackPlayback || !nextTrack?.id) return;
-        if (playerTrackIdsRef.current.get(standbyPlayer) === nextTrack.id) return;
+        if (playerTrackIdsRef.current.get(standbyPlayer) === nextTrack.id && !podcastPlayersRef.current.has(standbyPlayer)) return;
         initializedPlayersRef.current.delete(standbyPlayer);
         restoredProgressPlayersRef.current.delete(standbyPlayer);
+        podcastPlayersRef.current.delete(standbyPlayer);
         playerTrackIdsRef.current.set(standbyPlayer, nextTrack.id);
         standbyPlayer.attachSource(nextTrackPlayback.source);
     }, [nextTrackPlayback, nextTrack?.id, standbyPlayer]);
 
     // Очистка источника во время загрузки
     useEffect(() => {
-        if (isFetching && currentTrack?.id && playerTrackIdsRef.current.get(player) !== currentTrack.id) {
+        if ((isFetching || !podcastProgress.ready) && currentTrack?.id && playerTrackIdsRef.current.has(player)
+            && (playerTrackIdsRef.current.get(player) !== currentTrack.id || podcastPlayersRef.current.has(player) !== isPodcast)) {
             initializedPlayersRef.current.delete(player);
+            playerTrackIdsRef.current.delete(player);
             player.attachSource('');
         }
-    }, [isFetching, player, currentTrack?.id]);
+    }, [isFetching, player, currentTrack?.id, isPodcast, podcastProgress.ready]);
 
     // Синхронизация внешнего isPlaying с плеером
     useEffect(() => {
@@ -305,6 +328,7 @@ export const usePlaybackController = ({
                 return;
             }
             if (existing && !existing.final) flush(existing, media, true, false);
+            if (podcastPlayersRef.current.has(target)) return;
 
             const startedAt = performance.now();
             const state: PlaybackTelemetry = {
@@ -390,7 +414,9 @@ export const usePlaybackController = ({
             syncDuration(player);
             const playerTrackId = playerTrackIdsRef.current.get(player);
             const savedProgress = loadPlayerProgress();
-            if (!restoredProgressPlayersRef.current.has(player)
+            if (podcastPlayersRef.current.has(player)) {
+                podcastProgressRef.current.activate();
+            } else if (!restoredProgressPlayersRef.current.has(player)
                 && playerTrackId
                 && savedProgress?.trackId === playerTrackId
                 && savedProgress.position > 0) {
@@ -445,6 +471,8 @@ export const usePlaybackController = ({
         const isFollowingTrackPrepared = () => {
             const followingTrack = getFollowingTrack();
             return Boolean(followingTrack
+                && followingTrack.kind !== 'podcast'
+                && !podcastPlayersRef.current.has(standbyPlayer)
                 && playerTrackIdsRef.current.get(standbyPlayer) === followingTrack.id
                 && initializedPlayersRef.current.has(standbyPlayer));
         };
@@ -478,7 +506,7 @@ export const usePlaybackController = ({
                 });
             }
             const timeToEnd = event.timeToEnd;
-            if (repeatRef.current || !isPlayingRef.current || typeof timeToEnd !== 'number') return;
+            if (podcastPlayersRef.current.has(player) || repeatRef.current || !isPlayingRef.current || typeof timeToEnd !== 'number') return;
             if ((tracksRef.current?.length || 0) < 2 || player.time() < CROSSFADE_SECONDS) return;
             // iOS Safari ties audible playback permission to a particular media
             // element. Starting the preloaded second element automatically can
@@ -506,15 +534,17 @@ export const usePlaybackController = ({
         const onEnded = () => {
             if (completedTransitionPlayersRef.current.has(player)) return;
             if (finishCrossfade()) return;
+            const endedPodcast = podcastPlayersRef.current.has(player);
+            if (endedPodcast) podcastProgressRef.current.complete();
             if (repeatRef.current) {
                 player.seek(0);
                 player.play();
             } else if (trackIndexRef.current >= (tracksRef.current?.length || 0) - 1) {
-                autoplayWaitingRef.current = autoplayRef.current;
+                autoplayWaitingRef.current = !endedPodcast && autoplayRef.current;
                 setIsPlaying(false);
-                player.seek(0);
+                if (!endedPodcast) player.seek(0);
             } else if ((tracksRef.current?.length || 0) > 1) {
-                if (!dualPlayerCrossfadeRef.current) {
+                if (endedPodcast || !dualPlayerCrossfadeRef.current) {
                     // Reusing the active element preserves Safari's user-gesture
                     // playback permission when the next source is attached.
                     skipNext();
@@ -576,7 +606,7 @@ export const usePlaybackController = ({
             mediaElement?.removeEventListener('loadedmetadata', onNativeMetadataLoaded);
             mediaElement?.removeEventListener('canplay', onNativeCanPlay);
         };
-    }, [player, standbyPlayer, repeatRef, tracksRef, trackIndexRef, isPlayingRef, autoplayRef, skipNext, setIsPlaying, swapPlayers, setDisplayTrackIndex, updateTrackDuration]);
+    }, [player, standbyPlayer, repeatRef, tracksRef, trackIndexRef, isPlayingRef, autoplayRef, skipNext, setIsPlaying, swapPlayers, setDisplayTrackIndex, updateTrackDuration, podcastProgressRef]);
 
     useEffect(() => {
         // Плеер снова стал активным с новым треком — старый маркер ended ему больше не нужен.
@@ -662,7 +692,7 @@ export const usePlaybackController = ({
         if (currentTime > 2) {
             resetTrackToStart(currentTrack?.id, currentTrack?.duration);
         } else {
-            resetTrackToStart(previousTrack?.id, previousTrack?.duration);
+            if (previousTrack?.kind !== 'podcast') resetTrackToStart(previousTrack?.id, previousTrack?.duration);
             skipPrev();
         }
     };
@@ -679,7 +709,7 @@ export const usePlaybackController = ({
         // During a crossfade the artwork already shows the upcoming track, so
         // returning to the current track is the expected "previous" action.
         if (!wasCrossfading) {
-            resetTrackToStart(previousTrack?.id, previousTrack?.duration);
+            if (previousTrack?.kind !== 'podcast') resetTrackToStart(previousTrack?.id, previousTrack?.duration);
             skipPrev();
         }
         if (!isPlaying) setIsPlaying(true);

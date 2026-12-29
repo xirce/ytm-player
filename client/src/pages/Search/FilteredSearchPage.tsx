@@ -1,5 +1,6 @@
 import React from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { skipToken } from '@reduxjs/toolkit/query';
 import type { ISearchResponse } from '../../../../shared';
 import { useSearchQuery } from '../../apiClient';
 import { SearchResultLists } from './SearchResultLists';
@@ -8,7 +9,9 @@ export const FilteredSearchPage: React.FC = () => {
     const [params] = useSearchParams();
     const { type } = useParams();
     const query = params.get('q');
-    const { data, isFetching } = useSearchQuery({ query: query as string, type });
+    const { data, isFetching } = useSearchQuery(query ? { query, type } : skipToken);
+
+    if (!query) return null;
 
     if (isFetching) {
         return <h1>Загружаю...</h1>;

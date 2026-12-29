@@ -16,7 +16,7 @@ router.get('/status', asyncHandler(async (req, res) => {
     const connection = await database.getMusicConnection(req.user.id);
     res.json({
         status: 'authenticated',
-        user: { email: req.user.email, name: req.user.name, pictureUrl: req.user.pictureUrl },
+        user: { id: req.user.id, email: req.user.email, name: req.user.name, pictureUrl: req.user.pictureUrl },
         musicConnection: connection?.status ?? 'not_connected',
         musicRecommendationsAvailable: connection?.status === 'connected'
     });

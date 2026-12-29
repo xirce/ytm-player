@@ -13,11 +13,15 @@ jest.mock('../Slider/SliderWrapper', () => ({
 }));
 jest.mock('../../utils/playerPersistence', () => ({ loadPlayerProgress: () => null }));
 
-test('playback updates cannot move the slider while a touch seek is held', () => {
+test('playback updates cannot move the slider while dragging or while a seek is pending', () => {
     const container = document.createElement('div');
+    const media = document.createElement('audio');
     const listeners = {};
     let playbackTime = 10;
+    let seeking = false;
+    Object.defineProperty(media, 'seeking', { get: () => seeking });
     const player = {
+        getVideoElement: () => media,
         time: () => playbackTime,
         duration: () => 100,
         seek: jest.fn(),
@@ -29,26 +33,47 @@ test('playback updates cannot move the slider while a touch seek is held', () =>
         act(() => {
             ReactDOM.render(<TimeProgressBar player={player} canReadImmediately />, container);
         });
-        expect(mockSliderProps.value).toBe(0.1);
+        expect(mockSliderProps).toMatchObject({ value: 10, max: 100, step: 1 });
 
         act(() => {
             mockSliderProps.onTouchStart();
             playbackTime = 11;
             listeners[MediaPlayer.events.PLAYBACK_TIME_UPDATED]();
         });
-        expect(mockSliderProps.value).toBe(0.1);
+        expect(mockSliderProps.value).toBe(10);
 
         act(() => {
-            mockSliderProps.onChange(new Event('change'), 0.5);
+            mockSliderProps.onChange(new Event('change'), 50);
             playbackTime = 12;
             listeners[MediaPlayer.events.PLAYBACK_TIME_UPDATED]();
         });
-        expect(mockSliderProps.value).toBe(0.5);
+        expect(mockSliderProps.value).toBe(50);
 
-        act(() => mockSliderProps.onChangeCommitted(new Event('change'), 0.5));
+        act(() => mockSliderProps.onChangeCommitted(new Event('change'), 50));
         expect(player.seek).toHaveBeenCalledWith(50);
+
         act(() => listeners[MediaPlayer.events.PLAYBACK_TIME_UPDATED]());
-        expect(mockSliderProps.value).toBe(0.12);
+        expect(mockSliderProps.value).toBe(50);
+
+        act(() => {
+            seeking = true;
+            playbackTime = 40;
+            listeners[MediaPlayer.events.PLAYBACK_TIME_UPDATED]();
+        });
+        expect(mockSliderProps.value).toBe(50);
+
+        act(() => {
+            seeking = false;
+            playbackTime = 51;
+            media.dispatchEvent(new Event('seeked'));
+        });
+        expect(mockSliderProps.value).toBe(51);
+
+        act(() => {
+            playbackTime = 52;
+            listeners[MediaPlayer.events.PLAYBACK_TIME_UPDATED]();
+        });
+        expect(mockSliderProps.value).toBe(52);
     } finally {
         ReactDOM.unmountComponentAtNode(container);
     }

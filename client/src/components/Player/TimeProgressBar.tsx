@@ -1,7 +1,6 @@
-import React, { MouseEventHandler, TouchEventHandler, useState, useEffect, useMemo } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Grid from '@mui/material/Grid';
 import { MediaPlayer, MediaPlayerClass } from './ShakaPlayerAdapter';
-import { useReferredState } from '../../hooks/useReferredState';
 import { formatSeconds } from '../../utils/formatting';
 import { SliderWrapper } from '../Slider/SliderWrapper';
 import { loadPlayerProgress } from '../../utils/playerPersistence';
@@ -28,33 +27,33 @@ export const TimeProgressBar: React.FC<ITimeProgressBarProps> = React.memo(({
     const initialDuration = cachedForInitialTrack
         ? cachedForInitialTrack.duration ?? fallbackDuration ?? 0
         : fallbackDuration ?? 0;
-    const [currentTimeRef, setCurrentTimeRef] = useReferredState(initialPosition);
-    const [isChangingTimeRef, setIsChangingTimeRef] = useReferredState(false);
+    const [currentTime, setCurrentTime] = useState(initialPosition);
+    const isDragging = useRef(false);
+    const pendingSeek = useRef<{ position: number; requestedAt: number }>();
     const [duration, setDuration] = useState(initialDuration);
 
-    const formattedCurrentTime = useMemo(() => {
-        return formatSeconds(currentTimeRef.current as number);
-    }, [currentTimeRef.current]);
-
-    const formattedDuration = useMemo(() => {
-        return formatSeconds(duration);
-    }, [duration]);
-
-    const sliderValue = useMemo(() => {
-        const currentValue = (currentTimeRef.current as number) / duration;
-        return isNaN(currentValue) ? 0 : currentValue;
-    }, [currentTimeRef.current, duration]);
+    const formattedCurrentTime = formatSeconds(currentTime);
+    const formattedDuration = formatSeconds(duration);
+    const sliderMax = Number.isFinite(duration) && duration > 0 ? Math.ceil(duration) : 1;
+    const sliderValue = duration > 0 && currentTime >= duration
+        ? sliderMax : Math.min(sliderMax, Math.floor(currentTime));
 
     useEffect(() => {
+        const media = player.getVideoElement();
         const onTimeUpdate = () => {
-            if (isChangingTimeRef.current) return;
+            if (isDragging.current || media?.seeking) return;
             const time = player.time() || 0;
-            setCurrentTimeRef(time);
-            // Обновляем duration при первом получении
-            if (duration === 0) {
-                const dur = player.duration() || 0;
-                setDuration(dur);
-            }
+            const seek = pendingSeek.current;
+            // Some browsers deliver queued time updates from before the seek.
+            if (seek && Math.abs(time - seek.position) >= 1 && performance.now() - seek.requestedAt < 2000) return;
+            pendingSeek.current = undefined;
+            setCurrentTime(time);
+            setDuration(current => current || player.duration() || 0);
+        };
+        const onSeeked = () => {
+            if (media?.seeking) return;
+            pendingSeek.current = undefined;
+            onTimeUpdate();
         };
 
         const onMetadataLoaded = () => {
@@ -64,31 +63,31 @@ export const TimeProgressBar: React.FC<ITimeProgressBarProps> = React.memo(({
 
         player.on(MediaPlayer.events.PLAYBACK_TIME_UPDATED, onTimeUpdate);
         player.on(MediaPlayer.events.PLAYBACK_METADATA_LOADED, onMetadataLoaded);
+        media?.addEventListener('seeked', onSeeked);
 
         return () => {
             player.off(MediaPlayer.events.PLAYBACK_TIME_UPDATED, onTimeUpdate);
             player.off(MediaPlayer.events.PLAYBACK_METADATA_LOADED, onMetadataLoaded);
+            media?.removeEventListener('seeked', onSeeked);
         };
-    }, [player]);
+    }, [player, trackId]);
 
-    const changeCurrentTime = (event: Event, value: number) => {
-        setIsChangingTimeRef(true);
-        setCurrentTimeRef(value * duration);
+    const startDrag = () => {
+        isDragging.current = true;
+    };
+
+    const changeCurrentTime = (_event: Event, value: number) => {
+        startDrag();
+        setCurrentTime(Math.min(value, duration));
     };
 
     const commitCurrentTime = (_event: Event | React.SyntheticEvent, value: number) => {
-        const position = value * duration;
-        setCurrentTimeRef(position);
-        setIsChangingTimeRef(false);
+        isDragging.current = false;
+        if (!Number.isFinite(duration) || duration <= 0) return;
+        const position = Math.min(value, duration);
+        pendingSeek.current = { position, requestedAt: performance.now() };
+        setCurrentTime(position);
         player.seek(position);
-    };
-
-    const handleMouseDown: MouseEventHandler = () => {
-        setIsChangingTimeRef(true);
-    };
-
-    const handleTouchStart: TouchEventHandler = () => {
-        setIsChangingTimeRef(true);
     };
 
     useEffect(() => {
@@ -98,7 +97,9 @@ export const TimeProgressBar: React.FC<ITimeProgressBarProps> = React.memo(({
         // values as soon as the stream is ready.
         const cached = loadPlayerProgress();
         const cachedForTrack = cached?.trackId === trackId ? cached : undefined;
-        setCurrentTimeRef(canReadImmediately
+        isDragging.current = false;
+        pendingSeek.current = undefined;
+        setCurrentTime(canReadImmediately
             ? player.time() ?? cachedForTrack?.position ?? 0
             : cachedForTrack?.position || 0);
         setDuration(canReadImmediately
@@ -109,7 +110,7 @@ export const TimeProgressBar: React.FC<ITimeProgressBarProps> = React.memo(({
     }, [player, trackId]);
 
     if (compact) {
-        const progress = Math.min(1, Math.max(0, sliderValue));
+        const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
         return (
             <div className={styles.compactProgress} aria-hidden='true'>
                 <div className={styles.compactProgressValue} style={{ width: `${progress * 100}%` }} />
@@ -127,17 +128,21 @@ export const TimeProgressBar: React.FC<ITimeProgressBarProps> = React.memo(({
             width='100%'
             minWidth={0}
         >
-            <Grid item><span>{formattedCurrentTime}</span></Grid>
+            <Grid item className={styles.elapsed} data-duration={formattedDuration}>
+                <span className={styles.time}>{formattedCurrentTime}</span>
+            </Grid>
             <Grid container item xs minWidth={0}>
                 <SliderWrapper
                     value={sliderValue}
+                    max={sliderMax}
+                    step={1}
                     onChange={changeCurrentTime}
                     onChangeCommitted={commitCurrentTime}
-                    onMouseDown={handleMouseDown}
-                    onTouchStart={handleTouchStart}
+                    onMouseDown={startDrag}
+                    onTouchStart={startDrag}
                 />
             </Grid>
-            <Grid item><span>{formattedDuration}</span></Grid>
+            <Grid item><span className={styles.time}>{formattedDuration}</span></Grid>
         </Grid>
     );
 });

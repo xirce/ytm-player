@@ -10,10 +10,14 @@ export const SearchControl: React.FC = () => {
 
     const handleSearch = (query: string) => {
         let pathName = location.pathname;
+        if (!query.trim()) {
+            if (pathName.startsWith('/search') && params.has('q')) navigate(pathName);
+            return;
+        }
         if (!pathName.startsWith('/search')) {
             pathName = '/search';
         }
-        navigate(`${pathName}?q=${query}`);
+        navigate(`${pathName}?q=${encodeURIComponent(query)}`);
     }
 
     return <AutocompleteSearchInput onSearch={handleSearch} value={query} />;

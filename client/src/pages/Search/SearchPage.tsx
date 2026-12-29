@@ -24,7 +24,7 @@ export const SearchPage: React.FC = () => {
 
     return (
         <Stack className={`${styles.container} ${groupedResultsClassName}`} justifyContent='left' alignItems='stretch' direction='column'>
-            <SearchResultLists results={data as ISearchResponse | undefined} />
+            <SearchResultLists results={query ? data as ISearchResponse | undefined : undefined} />
         </Stack>
     );
 }

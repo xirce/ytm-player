@@ -155,4 +155,10 @@ test('search preserves its loading, error and empty states', async ({ page }) =>
     await expect(page.getByRole('heading', { name: 'Что-то пошло не так' })).toHaveCount(0);
     await expect(resultHeadings(page)).toHaveCount(0);
     await expect(filter(page, 'Показать всё')).toBeVisible();
+
+    await submitSearch(page, query);
+    await expect(resultHeadings(page)).toHaveText(resultTitles);
+    await searchBox(page).fill('');
+    await expect(page).toHaveURL(/\/search$/);
+    await expect(resultHeadings(page)).toHaveCount(0);
 });

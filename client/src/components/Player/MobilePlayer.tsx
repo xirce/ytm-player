@@ -325,7 +325,7 @@ export const MobilePlayer: React.FC<{ playback: PlaybackController }> = ({ playb
                     data-player-layer='full'
                 >
                     <TrackInfo source={displayedTrack} expanded sharedArtwork />
-                    {displayedTrack?.id && <TrackRatingControls trackId={displayedTrack.id} />}
+                    {displayedTrack?.id && displayedTrack.kind !== 'podcast' && <TrackRatingControls trackId={displayedTrack.id} />}
                 </Grid>
                 <Grid item xs={4} className={styles.trackControlColumn} data-player-layer='full' data-player-controls>
                     <PlayerTransport playback={playback} />

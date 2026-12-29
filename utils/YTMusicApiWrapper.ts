@@ -1,6 +1,9 @@
 import { Constants, Innertube, MusicPlaylistShelfContinuation, Platform, Types, UniversalCache, Utils, YTMusic, YTNodes } from 'youtubei.js';
 import { IPlaylist, IPlaylistPage, ISabrFormat, ITrackBase } from '../shared';
 import { getThumbnailUrl, mapPlaylistPanelVideoToTrack, mapToArtistInfo, mapToTrack } from '../mappings/ytmusic-api';
+import {
+    mapPodcastChapters, mapPodcastDescriptionChapters, mapPodcastDetails, mapPodcastEpisodes, mapPodcastEpisodesPage, mapPodcastShows
+} from '../mappings/ytmusic-api/podcasts';
 import { HttpTokenProvider, TokenProvider } from './tokenProvider';
 import { performance } from 'node:perf_hooks';
 import { logger } from './logger';
@@ -80,6 +83,43 @@ export class YTMusicApiWrapper {
     public async searchPlaylists(query: string): Promise<YTNodes.MusicResponsiveListItem[]> {
         const result = await this.innertube.music.search(query, { type: 'playlist' });
         return result.playlists?.contents ?? [];
+    }
+
+    public async searchPodcasts(query: string) {
+        // youtubei.js does not expose these two YouTube Music search filters.
+        // See get_search_params in ytmusicapi/parsers/search.py.
+        const [shows, episodes] = await Promise.all([
+            this.innertube.actions.execute('/search', { client: 'YTMUSIC', query, params: 'EgWKAQJQAWoMEA4QChADEAQQCRAF' }),
+            this.innertube.actions.execute('/search', { client: 'YTMUSIC', query, params: 'EgWKAQJIAWoMEA4QChADEAQQCRAF' })
+        ]);
+        if (!shows.success || !episodes.success) throw new Error('YouTube Music podcast search failed');
+        return { shows: mapPodcastShows(shows.data.contents), episodes: mapPodcastEpisodes(episodes.data.contents) };
+    }
+
+    public async getPodcast(id: string) {
+        const response = await this.innertube.actions.execute('/browse', { client: 'YTMUSIC', browseId: id });
+        if (!response.success) throw new Error('YouTube Music podcast request failed');
+        return mapPodcastDetails(id, response.data.contents ?? response.data);
+    }
+
+    public async getPodcastContinuation(id: string, continuation: string) {
+        const response = await this.innertube.actions.execute('/browse', { client: 'YTMUSIC', browseId: id, continuation });
+        if (!response.success) throw new Error('YouTube Music podcast continuation failed');
+        return mapPodcastEpisodesPage(response.data.continuationContents ?? response.data);
+    }
+
+    public async getPodcastChapters(id: string) {
+        const [next, episode] = await Promise.allSettled([
+            this.innertube.actions.execute('/next', {
+                client: 'WEB', videoId: id
+            }),
+            this.innertube.actions.execute('/browse', { client: 'YTMUSIC', browseId: 'MPED' + id })
+        ]);
+        const chapters = next.status === 'fulfilled' && next.value.success ? mapPodcastChapters(next.value.data) : [];
+        if (chapters.length) return chapters;
+        if (episode.status === 'fulfilled' && episode.value.success) return mapPodcastDescriptionChapters(episode.value.data);
+        if (next.status === 'fulfilled' && next.value.success) return [];
+        throw new Error('YouTube Music podcast chapters request failed');
     }
 
     public async getSearchSuggestions(query: string): Promise<string[]> {

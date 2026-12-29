@@ -25,7 +25,7 @@ export const DesktopPlayer: React.FC<{ playback: PlaybackController }> = ({ play
             >
                 <Grid item xs className={styles.trackInfoColumn} data-player-layer='full'>
                     <TrackInfo source={displayedTrack} />
-                    {displayedTrack?.id && <TrackRatingControls trackId={displayedTrack.id} />}
+                    {displayedTrack?.id && displayedTrack.kind !== 'podcast' && <TrackRatingControls trackId={displayedTrack.id} />}
                 </Grid>
                 <Grid item xs={4} className={styles.trackControlColumn} data-player-layer='full' data-player-controls>
                     <PlayerTransport playback={playback} />

@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
-import { Autocomplete, InputBase, TextField } from "@mui/material";
+import React, { useEffect, useState } from 'react';
+import { Autocomplete, TextField } from "@mui/material";
 import { ISearchInputProps } from "./SearchInput";
 import { useGetSearchSuggestionsQuery } from "../../apiClient";
 import styles from './AutocompleteSearchInput.module.css';
 
 
 export const AutocompleteSearchInput: React.FC<ISearchInputProps> = ({ value, onSearch }) => {
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useState(value ?? '');
     const { data: suggestions } = useGetSearchSuggestionsQuery(query, { skip: !query });
+
+    useEffect(() => setQuery(value ?? ''), [value]);
 
     return (
         <Autocomplete
@@ -19,14 +21,21 @@ export const AutocompleteSearchInput: React.FC<ISearchInputProps> = ({ value, on
                 clearIndicator: styles.clearIndicator
             }}
             options={suggestions || []}
-            defaultValue={value}
-            onChange={((_, newValue) =>
-                newValue && onSearch && onSearch(newValue))}
+            value={value || null}
+            inputValue={query}
+            onInputChange={(_, input, reason) => {
+                if (reason !== 'input' && reason !== 'clear') return;
+                setQuery(input);
+                if (!input.trim()) onSearch?.('');
+            }}
+            onChange={(_, newValue) => {
+                if (newValue === null) return;
+                setQuery(newValue);
+                onSearch?.(newValue);
+            }}
             renderInput={(params) => (
                 <TextField
                     {...params}
-                    onInput={event => setQuery((event.target as HTMLInputElement).value)}
-                    onKeyDown={event => event.key === 'Enter' && query && onSearch && onSearch(query)}
                     placeholder={'Поиск'}
                 />
             )}
