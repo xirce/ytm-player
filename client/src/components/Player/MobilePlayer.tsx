@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useLocation } from 'react-router-dom';
 import Grid from '@mui/material/Grid';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
-import { VolumeControl } from './VolumeControl';
 import { MiniPlayerTransport, PlayerTransport } from './PlayerTransport';
 import { TrackInfo } from './TrackInfo';
 import { MobilePlayerQueue, type MobilePlayerQueueHandle, type QueueStage } from './MobilePlayerQueue';
 import { TrackRatingControls } from './TrackRatingControls';
+import { VolumeControl } from './VolumeControl';
 import type { PlaybackController } from './usePlaybackController';
 import { useDependentRef } from '../../hooks/useDependentRef';
 import { usePlayerSheet } from '../../hooks/usePlayerSheet';

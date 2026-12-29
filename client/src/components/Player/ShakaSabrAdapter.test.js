@@ -37,6 +37,17 @@ describe('ShakaSabrPlayerAdapter', () => {
         });
     });
 
+    it('reports the selected 3× playback rate to SABR while Shaka is buffering', () => {
+        const media = { playbackRate: 0, defaultPlaybackRate: 3 };
+        const bridge = new ShakaSabrPlayerAdapter({}, media, 1);
+        expect(bridge.getPlaybackRate()).toBe(3);
+        media.playbackRate = 3;
+        expect(bridge.getPlaybackRate()).toBe(3);
+        media.playbackRate = 1;
+        media.defaultPlaybackRate = 1;
+        expect(bridge.getPlaybackRate()).toBe(1);
+    });
+
     it('rejects terminal errors and empty MediaEnd instead of delivering empty audio', async () => {
         const bridge = new ShakaSabrPlayerAdapter({}, {}, 1);
         const metadata = { isUMP: true };

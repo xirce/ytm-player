@@ -3,6 +3,10 @@ import { ITrackBase } from '../../../shared';
 const PLAYER_STATE_KEY = 'unison.player.state';
 const PLAYER_PROGRESS_KEY = 'unison.player.progress';
 const PLAYER_VOLUME_KEY = 'unison.player.volume';
+const PODCAST_PLAYBACK_RATE_KEY = 'unison.podcasts.playbackRate';
+
+export const PODCAST_PLAYBACK_RATES = [1, 1.75, 2, 3] as const;
+export type PodcastPlaybackRate = typeof PODCAST_PLAYBACK_RATES[number];
 
 export interface PersistedPlayerState {
     tracks: ITrackBase[];
@@ -46,3 +50,8 @@ export const loadPlayerProgress = (): PersistedPlayerProgress | undefined => rea
 export const savePlayerProgress = (progress: PersistedPlayerProgress): void => write(PLAYER_PROGRESS_KEY, progress);
 export const loadPlayerVolume = (): PersistedPlayerVolume | undefined => read(PLAYER_VOLUME_KEY);
 export const savePlayerVolume = (volume: PersistedPlayerVolume): void => write(PLAYER_VOLUME_KEY, volume);
+export const loadPodcastPlaybackRate = (): PodcastPlaybackRate => {
+    const stored = read<unknown>(PODCAST_PLAYBACK_RATE_KEY);
+    return PODCAST_PLAYBACK_RATES.find(rate => rate === stored) ?? 1;
+};
+export const savePodcastPlaybackRate = (rate: PodcastPlaybackRate): void => write(PODCAST_PLAYBACK_RATE_KEY, rate);

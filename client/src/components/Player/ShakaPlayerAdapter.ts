@@ -188,6 +188,20 @@ export class MediaPlayerClass {
         return this.element?.duration ?? 0;
     }
 
+    setPlaybackRate(rate: number): void {
+        const element = this.element;
+        if (!element) return;
+        const pitchControl = element as HTMLMediaElement & { preservesPitch?: boolean; webkitPreservesPitch?: boolean };
+        if ('preservesPitch' in pitchControl) pitchControl.preservesPitch = true;
+        else if ('webkitPreservesPitch' in pitchControl) pitchControl.webkitPreservesPitch = true;
+        element.defaultPlaybackRate = rate;
+        element.playbackRate = rate;
+    }
+
+    getPlaybackRate(): number {
+        return this.element?.playbackRate || this.element?.defaultPlaybackRate || 1;
+    }
+
     setVolume(volume: number): void {
         if (this.element) this.element.volume = volume;
     }
@@ -280,6 +294,7 @@ export class MediaPlayerClass {
         }
         element.addEventListener('ended', () => this.emit('playbackEnded'));
         element.addEventListener('volumechange', () => this.emit('playbackVolumeChanged'));
+        element.addEventListener('ratechange', () => this.emit('playbackRateChanged'));
     }
 
     private logPlayerError(error?: { category?: number; code?: number; severity?: number }): void {

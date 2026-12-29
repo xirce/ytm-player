@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { skipToken } from "@reduxjs/toolkit/query";
 import { batch } from "react-redux";
 import { PauseRounded, PlayArrowRounded, RepeatOneRounded, RepeatRounded, ShuffleRounded, SkipNextRounded, SkipPreviousRounded } from "@mui/icons-material";
@@ -11,7 +11,8 @@ import {
     useStartPlaybackTrackingMutation, useUpdatePlaybackTrackingMutation
 } from '../../apiClient';
 import type { IPlaybackTrackingStart, IWatchTimeSegment } from '../../../../shared';
-import { loadPlayerProgress, savePlayerProgress } from '../../utils/playerPersistence';
+import { loadPlayerProgress, savePlayerProgress, loadPodcastPlaybackRate, savePodcastPlaybackRate } from '../../utils/playerPersistence';
+import type { PodcastPlaybackRate } from '../../utils/playerPersistence';
 import { usePodcastProgress } from './usePodcastProgress';
 import {
     completePlaybackMeasurement,
@@ -138,6 +139,8 @@ export const usePlaybackController = ({
     });
     const dualPlayerCrossfadeRef = useRef(supportsDualPlayerCrossfade());
     const isPodcast = currentTrack?.kind === 'podcast';
+    const [podcastPlaybackRate, setPodcastPlaybackRate] = useState(loadPodcastPlaybackRate);
+    const podcastPlaybackRateRef = useDependentRef(podcastPlaybackRate);
     const podcastProgress = usePodcastProgress(currentTrack, player);
     const podcastProgressRef = useDependentRef(podcastProgress);
     // `data` keeps the previous argument's result while a new request is loading.
@@ -213,6 +216,7 @@ export const usePlaybackController = ({
             if (currentTrack?.id) playerTrackIdsRef.current.set(player, currentTrack.id);
             markPlaybackStage(currentTrack?.id, 'manifestReady');
             markPlaybackStage(currentTrack?.id, 'sourceAttached');
+            player.setPlaybackRate(1);
             player.attachSource(trackPlayback.source);
         }
     }, [trackPlayback, player, standbyPlayer, currentTrack?.id, isPodcast, podcastProgress.ready, setDisplayTrackIndex]);
@@ -225,6 +229,7 @@ export const usePlaybackController = ({
         restoredProgressPlayersRef.current.delete(standbyPlayer);
         podcastPlayersRef.current.delete(standbyPlayer);
         playerTrackIdsRef.current.set(standbyPlayer, nextTrack.id);
+        standbyPlayer.setPlaybackRate(1);
         standbyPlayer.attachSource(nextTrackPlayback.source);
     }, [nextTrackPlayback, nextTrack?.id, standbyPlayer]);
 
@@ -415,6 +420,7 @@ export const usePlaybackController = ({
             const playerTrackId = playerTrackIdsRef.current.get(player);
             const savedProgress = loadPlayerProgress();
             if (podcastPlayersRef.current.has(player)) {
+                player.setPlaybackRate(podcastPlaybackRateRef.current);
                 podcastProgressRef.current.activate();
             } else if (!restoredProgressPlayersRef.current.has(player)
                 && playerTrackId
@@ -606,7 +612,7 @@ export const usePlaybackController = ({
             mediaElement?.removeEventListener('loadedmetadata', onNativeMetadataLoaded);
             mediaElement?.removeEventListener('canplay', onNativeCanPlay);
         };
-    }, [player, standbyPlayer, repeatRef, tracksRef, trackIndexRef, isPlayingRef, autoplayRef, skipNext, setIsPlaying, swapPlayers, setDisplayTrackIndex, updateTrackDuration, podcastProgressRef]);
+    }, [player, standbyPlayer, repeatRef, tracksRef, trackIndexRef, isPlayingRef, autoplayRef, skipNext, setIsPlaying, swapPlayers, setDisplayTrackIndex, updateTrackDuration, podcastProgressRef, podcastPlaybackRateRef]);
 
     useEffect(() => {
         // Плеер снова стал активным с новым треком — старый маркер ended ему больше не нужен.
@@ -837,7 +843,7 @@ export const usePlaybackController = ({
                 if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position)) return;
                 navigator.mediaSession.setPositionState({
                     duration,
-                    playbackRate: 1,
+                    playbackRate: progressPlayer.getPlaybackRate(),
                     position: Math.min(duration, Math.max(0, position))
                 });
             } catch {
@@ -847,9 +853,11 @@ export const usePlaybackController = ({
 
         progressPlayer.on('playbackTimeUpdated', updatePositionState);
         progressPlayer.on('playbackMetadataLoaded', updatePositionState);
+        progressPlayer.on('playbackRateChanged', updatePositionState);
         return () => {
             progressPlayer.off('playbackTimeUpdated', updatePositionState);
             progressPlayer.off('playbackMetadataLoaded', updatePositionState);
+            progressPlayer.off('playbackRateChanged', updatePositionState);
         };
     }, [progressPlayer]);
 
@@ -857,12 +865,23 @@ export const usePlaybackController = ({
         || (initializedPlayersRef.current.has(progressPlayer)
             && playerTrackIdsRef.current.get(progressPlayer) === displayedTrack?.id);
 
+    const changePodcastPlaybackRate = (rate: PodcastPlaybackRate) => {
+        if (!isPodcast) return;
+        setPodcastPlaybackRate(rate);
+        savePodcastPlaybackRate(rate);
+        if (initializedPlayersRef.current.has(player) && playerTrackIdsRef.current.get(player) === currentTrack.id) {
+            player.setPlaybackRate(rate);
+        }
+    };
+
     return {
         currentTrack,
         displayedTrack,
         isPlaying,
         isCrossfading,
         repeat,
+        podcastPlaybackRate,
+        changePodcastPlaybackRate,
         progressPlayer,
         canReadProgress,
         togglePlaying: handlePlaying,

@@ -241,7 +241,7 @@ export class ShakaSabrPlayerAdapter {
     }
 
     getPlayerTime(): number { return this.mediaElement.currentTime || 0; }
-    getPlaybackRate(): number { return this.mediaElement.playbackRate || 1; }
+    getPlaybackRate(): number { return this.mediaElement.playbackRate || this.mediaElement.defaultPlaybackRate || 1; }
     getBandwidthEstimate(): number { return this.player.getStats().estimatedBandwidth || 1_000_000; }
     getActiveTrackFormats(activeFormat: any): { audioFormat: any } { return { audioFormat: activeFormat }; }
     resetTiming(): void {

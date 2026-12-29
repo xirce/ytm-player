@@ -19,6 +19,72 @@
     box-sizing: border-box;
 }
 
+.transportControls[data-podcast-controls] {
+    flex-wrap: nowrap;
+}
+
+.playbackSpeedButton {
+    min-width: 44px;
+    font: inherit;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.playbackSpeedPanel.playbackSpeedPanel {
+    width: min(300px, calc(100vw - 32px));
+    padding: 14px 16px 22px;
+    border: 1px solid var(--bg-main-color);
+    border-radius: 8px;
+    background: var(--bg-dark-color);
+    color: var(--text-light-color);
+}
+
+.playbackSpeedHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.875rem;
+}
+
+.playbackSpeedValue {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.playbackSpeedScale {
+    padding: 4px 12px 0;
+}
+
+.playbackSpeedScale :global(.MuiSlider-root) {
+    color: var(--text-main-color);
+}
+
+.playbackSpeedScale :global(.MuiSlider-thumb) {
+    background-color: var(--text-light-color);
+}
+
+.playbackSpeedScale :global(.MuiSlider-thumb):hover,
+.playbackSpeedScale :global(.MuiSlider-thumb.Mui-active),
+.playbackSpeedScale :global(.MuiSlider-thumb.Mui-focusVisible) {
+    box-shadow: none;
+}
+
+.playbackSpeedScale :global(.MuiSlider-thumb.Mui-focusVisible) {
+    outline: 2px solid var(--text-main-color);
+    outline-offset: 3px;
+}
+
+.playbackSpeedScale :global(.MuiSlider-markLabel) {
+    color: var(--text-main-color);
+    font-size: 0.75rem;
+}
+
+.playbackSpeedScale :global(.MuiSlider-markLabelActive) {
+    color: var(--text-light-color);
+}
+
 @media (max-width: 700px) {
     .container {
         position: relative;
@@ -442,11 +508,25 @@
         place-items: center;
     }
 
-    .expanded .transportControls > button:nth-child(3) {
+    .expanded .transportControls[data-podcast-controls] {
+        gap: 2px;
+    }
+
+    .expanded .transportControls[data-podcast-controls] > button {
+        width: clamp(44px, 12vw, 52px);
+        height: 44px;
+    }
+
+    .expanded .transportControls > button[data-player-play] {
         width: 64px;
         height: 64px;
         color: var(--bg-dark-color);
         background: var(--text-light-color);
+    }
+
+    .expanded .transportControls[data-podcast-controls] > button[data-player-play] {
+        width: clamp(48px, 14vw, 64px);
+        height: clamp(48px, 14vw, 64px);
     }
 
     .expanded .transportControls svg {
@@ -454,7 +534,7 @@
         height: 30px;
     }
 
-    .expanded .transportControls > button:nth-child(3) svg {
+    .expanded .transportControls > button[data-player-play] svg {
         width: 38px;
         height: 38px;
     }

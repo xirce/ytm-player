@@ -1,4 +1,8 @@
 const { test, expect, desktop, mobile } = require('./app-fixture');
+const { seedPlayback } = require('./playback-fixture');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
 
 const user = { id: 'podcast-account', name: 'Тестовый аккаунт', email: 'podcasts@example.test' };
 const show = { id: 'MPSPtest', title: 'На длинной волне', author: 'Студия', imageUrl: '' };
@@ -15,6 +19,91 @@ const song = { ...episode, kind: undefined, id: 'song0000001', title: 'Тест�
 const episodeWithoutChapters = { ...episode, id: 'episode0002', title: 'Выпуск без глав', duration: 6540 };
 const audio = page => page.locator('footer audio').nth(1);
 const filters = (page, name) => page.getByRole('link', { name, exact: true });
+
+test('3× podcast playback keeps downloading segments and returns music to 1×', async ({ page }) => {
+    test.setTimeout(45_000);
+    await page.setViewportSize(desktop);
+    await seedPlayback(page, { tracks: [episode, song, episodeWithoutChapters], trackIndex: 0 }, null);
+
+    // Let Shaka start with just the first 15-second segment. Later segments
+    // get a network delay and are served only once playback has started.
+    let releaseSegments;
+    const playing = new Promise(resolve => { releaseSegments = resolve; });
+    const requestsDuringPlayback = new Set();
+    let started = false;
+    const manifest = readFileSync(join(__dirname, 'fixtures', 'silence.mpd'), 'utf8')
+        .replace('minBufferTime="PT30.0S"', 'minBufferTime="PT2.0S"');
+    await page.route('**/fixtures/silence.mpd', route =>
+        route.fulfill({ contentType: 'application/dash+xml', body: manifest }));
+    await page.route('**/fixtures/silence-stream0.mp4', async route => {
+        const range = route.request().headers().range;
+        if (range === 'bytes=6120-11498' || range === 'bytes=11499-16860') {
+            if (started) requestsDuringPlayback.add(range);
+            await playing;
+            await delay(700);
+        }
+        await route.continue();
+    });
+
+    try {
+        await page.goto('/');
+        const player = page.locator('[data-player-panel]');
+        const speed = player.getByRole('button', { name: /Скорость воспроизведения/ });
+        const speeds = page.getByRole('dialog', { name: 'Скорость воспроизведения' });
+        const slider = speeds.getByRole('slider', { name: 'Скорость воспроизведения' });
+        const media = audio(page);
+        await expect(media).toHaveJSProperty('duration', 45);
+        await expect(player.locator('[data-player-transport] > :last-child')).toHaveAccessibleName(/Скорость воспроизведения/);
+        await expect(player.getByTestId('RepeatRoundedIcon')).toHaveCount(0);
+        await speed.click();
+        await expect(speeds.locator('.MuiSlider-markLabel')).toHaveText(['1×', '1.75×', '2×', '3×']);
+        await expect(speeds.locator('.MuiSlider-track')).toHaveCSS('background-color', 'rgb(170, 170, 170)');
+        await expect(speeds.locator('.MuiSlider-rail')).toHaveCSS('opacity', '0.38');
+        await expect(speeds.locator('.MuiSlider-thumb')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        for (const [key, rate] of [['ArrowRight', 1.75], ['ArrowRight', 2], ['Home', 1], ['End', 3]]) {
+            await slider.press(key);
+            await expect(slider).toHaveAttribute('aria-valuetext', rate + '×');
+            await expect(media).toHaveJSProperty('playbackRate', rate);
+        }
+        await slider.press('Escape');
+        await expect(speeds).toHaveCount(0);
+        await expect(media).toHaveJSProperty('preservesPitch', true);
+        await media.evaluate(element => {
+            element.dataset.waits = '';
+            element.addEventListener('waiting', () => {
+                if (element.currentTime > 1 && element.currentTime < 40) {
+                    element.dataset.waits += element.currentTime + ',';
+                }
+            });
+        });
+        await player.getByRole('button', { name: 'Воспроизвести', exact: true }).click();
+        await expect.poll(() => media.evaluate(element => element.currentTime)).toBeGreaterThan(2);
+        started = true;
+        releaseSegments();
+        await expect.poll(() => media.evaluate(element => element.currentTime), { timeout: 20_000 })
+            .toBeGreaterThanOrEqual(38);
+        await expect(media).toHaveJSProperty('playbackRate', 3);
+        await expect(media).toHaveAttribute('data-waits', '');
+        expect(requestsDuringPlayback.has('bytes=11499-16860')).toBe(true);
+
+        await player.getByRole('button', { name: 'Следующий трек' }).click();
+        await expect(player.getByText(song.title)).toBeVisible();
+        await expect(speed).toHaveCount(0);
+        await expect(player.getByTestId('RepeatRoundedIcon')).toBeVisible();
+        await expect(media).toHaveJSProperty('playbackRate', 1);
+        await player.getByRole('button', { name: 'Следующий трек' }).click();
+        await expect(player.getByText(episodeWithoutChapters.title)).toBeVisible();
+        await expect(speed).toHaveText('3×');
+        await expect(media).toHaveJSProperty('playbackRate', 3);
+
+        await page.reload();
+        await expect(player.getByText(episode.title)).toBeVisible();
+        await expect(speed).toHaveText('3×');
+        await expect(media).toHaveJSProperty('playbackRate', 3);
+    } finally {
+        releaseSegments();
+    }
+});
 
 async function openSearch(page, query) {
     await page.goto('/');
@@ -131,13 +220,30 @@ test('mobile chapters seek the episode and progress resumes after music and in a
     await expect(page.getByRole('heading', { name: show.title })).toBeVisible();
     await page.getByRole('button', { name: 'Воспроизвести: ' + episode.title }).click();
     await expect(audio(page)).toHaveJSProperty('paused', false);
+    const mobileSpeed = page.getByRole('button', { name: /Скорость воспроизведения/ });
+    await expect(page.locator('[data-player-transport] > :last-child')).toHaveAccessibleName(/Скорость воспроизведения/);
+    await mobileSpeed.click();
+    const mobileSpeeds = page.getByRole('dialog', { name: 'Скорость воспроизведения' });
+    const scale = mobileSpeeds.locator('.MuiSlider-root');
+    await expect(scale).toBeVisible();
+    const scaleBounds = await scale.boundingBox();
+    await scale.click({ position: { x: scaleBounds.width / 3, y: scaleBounds.height / 2 } });
+    await expect(audio(page)).toHaveJSProperty('playbackRate', 1.75);
+    const mobileSlider = mobileSpeeds.getByRole('slider');
+    await mobileSlider.press('Home');
+    await mobileSlider.press('Escape');
+    await expect(mobileSpeeds).toHaveCount(0);
     await page.getByRole('button', { name: 'Главы', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Главы' });
+    await expect(dialog).toHaveCSS('background-color', 'rgb(23, 23, 23)');
     await expect.poll(async () => {
         const bounds = await dialog.boundingBox();
         return bounds && Math.round(bounds.y + bounds.height);
     }).toBe(mobile.height);
     await expect(dialog.getByRole('button', { name: /Вступление/ })).toHaveAttribute('aria-current', 'true');
+    await expect(dialog.getByRole('button', { name: /Вступление/ })).toHaveCSS('background-color', 'rgb(33, 33, 33)');
+    await expect(dialog.getByText('0:00', { exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(dialog.getByText('0:18', { exact: true })).toHaveCSS('color', 'rgb(170, 170, 170)');
     await dialog.getByRole('button', { name: /Разговор/ }).click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => audio(page).evaluate(element => element.currentTime)).toBeGreaterThanOrEqual(18);

@@ -39,6 +39,8 @@
     max-height: 65vh;
     max-height: 65dvh;
     border-radius: 16px 16px 0 0;
+    background: var(--bg-dark-color);
+    color: var(--text-light-color);
 }
 .desktopButton.desktopButton {
     border-radius: 6px;
@@ -67,10 +69,12 @@
     color: var(--text-light-color);
 }
 
-.menu .chapter[aria-current='true'] {
+.menu .chapter[aria-current='true'],
+.paper .chapter[aria-current='true'] {
     background: var(--bg-main-color);
 }
 
-.menu .chapter[aria-current='true'] .time {
-    color: var(--progress-var-color);
+.menu .chapter[aria-current='true'] .time,
+.paper .chapter[aria-current='true'] .time {
+    color: var(--text-light-color);
 }

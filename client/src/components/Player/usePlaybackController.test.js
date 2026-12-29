@@ -20,7 +20,7 @@ const PlaybackHarness = props => {
 
 const makePlayer = () => {
     const media = document.createElement('video');
-    return { getVideoElement: () => media, attachSource: jest.fn(), on: jest.fn(), off: jest.fn() };
+    return { getVideoElement: () => media, attachSource: jest.fn(), setPlaybackRate: jest.fn(), on: jest.fn(), off: jest.fn() };
 };
 
 test('records each playback once without sending watch time when the start returns no session', async () => {

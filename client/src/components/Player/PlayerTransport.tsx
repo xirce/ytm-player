@@ -7,6 +7,7 @@ import {
 } from '@mui/icons-material';
 import { TimeProgressBar } from './TimeProgressBar';
 import { PodcastChapters } from './PodcastChapters';
+import { PodcastPlaybackSpeed } from './PodcastPlaybackSpeed';
 import type { PlaybackController } from './usePlaybackController';
 import styles from './PlayerControls.module.css';
 
@@ -16,7 +17,7 @@ interface TransportProps {
 
 const PlayAndNextButtons: React.FC<TransportProps> = ({ playback }) => (
     <>
-        <button className={styles.iconBtn} onClick={playback.togglePlaying} aria-label={playback.isPlaying ? 'Пауза' : 'Воспроизвести'}>
+        <button className={styles.iconBtn} data-player-play onClick={playback.togglePlaying} aria-label={playback.isPlaying ? 'Пауза' : 'Воспроизвести'}>
             {playback.isPlaying ? <PauseRounded fontSize='large' /> : <PlayArrowRounded fontSize='large' />}
         </button>
         <button className={styles.iconBtn} onClick={playback.next} aria-label='Следующий трек'>
@@ -45,7 +46,8 @@ export const MiniPlayerTransport: React.FC<TransportProps> = ({ playback }) => (
 export const PlayerTransport: React.FC<TransportProps> = ({ playback }) => (
     <Stack className={styles.trackControlStack}>
         <Grid className={styles.transportControls} data-player-transport container justifyContent='center' alignItems='center'
-            gap={playback.displayedTrack?.kind === 'podcast' ? 1 : 2} marginBottom={1}>
+            data-podcast-controls={playback.displayedTrack?.kind === 'podcast' || undefined}
+            gap={playback.displayedTrack?.kind === 'podcast' ? { xs: 0.25, md: 1 } : 2} marginBottom={1}>
             {playback.displayedTrack?.kind === 'podcast'
                 ? <PodcastChapters key={playback.displayedTrack.id} episodeId={playback.displayedTrack.id} playback={playback} />
                 : <button className={`${styles.iconBtn} ${styles.mobileSecondaryControl}`} onClick={playback.shuffle}>
@@ -55,9 +57,11 @@ export const PlayerTransport: React.FC<TransportProps> = ({ playback }) => (
                 <SkipPreviousRounded fontSize='large' />
             </button>
             <PlayAndNextButtons playback={playback} />
-            <button className={`${styles.iconBtn} ${styles.mobileSecondaryControl}`} onClick={playback.toggleRepeat}>
-                {playback.repeat ? <RepeatOneRounded /> : <RepeatRounded />}
-            </button>
+            {playback.displayedTrack?.kind === 'podcast'
+                ? <PodcastPlaybackSpeed rate={playback.podcastPlaybackRate} onChange={playback.changePodcastPlaybackRate} />
+                : <button className={`${styles.iconBtn} ${styles.mobileSecondaryControl}`} onClick={playback.toggleRepeat}>
+                    {playback.repeat ? <RepeatOneRounded /> : <RepeatRounded />}
+                </button>}
         </Grid>
         <PlaybackProgress playback={playback} />
     </Stack>
