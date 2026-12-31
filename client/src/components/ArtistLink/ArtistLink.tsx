@@ -6,10 +6,10 @@ export interface IArtistLinkProps {
     info: IArtistInfoBase;
 }
 
-export const ArtistLink: React.FC<Omit<LinkProps, 'to'> & IArtistLinkProps> = ({ info, ...rest }) => {
-    return (
-        <Link {...rest} to={`/artist/${info?.id}`}>
-            {info?.name}
+export const ArtistLink = React.forwardRef<HTMLAnchorElement, Omit<LinkProps, 'to'> & IArtistLinkProps>(
+    function ArtistLink({ info, children, ...rest }, ref) {
+        return <Link {...rest} ref={ref} to={`/artist/${info?.id}`}>
+            {children ?? info?.name}
         </Link>
-    )
-}
+    }
+);

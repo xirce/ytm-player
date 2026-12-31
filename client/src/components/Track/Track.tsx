@@ -1,8 +1,10 @@
 import React from 'react';
 import { ListItemIcon, ListItemText, MenuItem, useMediaQuery } from '@mui/material';
 import {
+    AlbumRounded,
     ErrorOutlineRounded,
     PauseRounded,
+    PersonRounded,
     PlayArrowRounded,
     PlaylistPlayRounded,
     QueueMusicRounded,
@@ -166,6 +168,26 @@ export const Track: React.FC<ITrackProps> = React.memo(({
                             Добавить в очередь
                         </ListItemText>
                     </MenuItem>
+                    {!isPodcast && info.artist?.id && (
+                        <MenuItem component={ArtistLink} info={info.artist}>
+                            <ListItemIcon>
+                                <PersonRounded fontSize='small' />
+                            </ListItemIcon>
+                            <ListItemText>
+                                Перейти к артисту
+                            </ListItemText>
+                        </MenuItem>
+                    )}
+                    {info.album?.id && (
+                        <MenuItem component={AlbumLink} info={info.album}>
+                            <ListItemIcon>
+                                <AlbumRounded fontSize='small' />
+                            </ListItemIcon>
+                            <ListItemText>
+                                Перейти к альбому
+                            </ListItemText>
+                        </MenuItem>
+                    )}
                     {children}
                 </ActionsControl>
             </div>

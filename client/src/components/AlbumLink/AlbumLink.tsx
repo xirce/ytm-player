@@ -6,8 +6,10 @@ export interface IAlbumLinkProps {
     info: NonNullable<ITrackBase['album']>;
 }
 
-export const AlbumLink: React.FC<Omit<LinkProps, 'to'> & IAlbumLinkProps> = ({ info, ...rest }) => (
-    <Link {...rest} to={`/album/${info.id}`}>
-        {rest.children ?? info.name}
-    </Link>
+export const AlbumLink = React.forwardRef<HTMLAnchorElement, Omit<LinkProps, 'to'> & IAlbumLinkProps>(
+    function AlbumLink({ info, children, ...rest }, ref) {
+        return <Link {...rest} ref={ref} to={`/album/${info.id}`}>
+            {children ?? info.name}
+        </Link>;
+    }
 );
